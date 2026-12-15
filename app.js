@@ -1,32 +1,25 @@
 
-/* =========================================
+/* ============================================
    DONAS — APP.JS
-   Navegación, productos, carrito y escena 3D
-========================================= */
+   Versión completa y corregida
+============================================ */
 
 
-/* =========================================
+/* ============================================
    1. CONFIGURACIÓN
-========================================= */
+============================================ */
 
 const CONFIG = {
-  // Ruta del modelo 3D
   MODEL_PATH: "./assets/donut-shop.glb",
-
-  // Número de WhatsApp con código de país
   WHATSAPP_NUMBER: "593999999999",
-
-  // Tamaño visual deseado del modelo normalizado
   MODEL_SIZE: 4.2,
-
-  // Separación de cámara respecto al modelo
-  CAMERA_PADDING: 1.35
+  CAMERA_PADDING: 1.4
 };
 
 
-/* =========================================
+/* ============================================
    2. UTILIDADES
-========================================= */
+============================================ */
 
 const $ = (selector, parent = document) =>
   parent.querySelector(selector);
@@ -38,24 +31,22 @@ const money = value =>
   `$${Number(value).toFixed(2)}`;
 
 const escapeHTML = value =>
-  String(value).replace(/[&<>"']/g, character => ({
+  String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#039;"
-  })[character]);
+  })[char]);
 
 function refreshIcons() {
-  if (window.lucide?.createIcons) {
-    window.lucide.createIcons();
-  }
+  window.lucide?.createIcons?.();
 }
 
 
-/* =========================================
+/* ============================================
    3. NAVEGACIÓN
-========================================= */
+============================================ */
 
 const menuToggle = $(".menu-toggle");
 const mainNav = $(".main-nav");
@@ -64,32 +55,29 @@ const navLinks = $$(".nav-link");
 function closeMobileMenu() {
   mainNav?.classList.remove("open");
 
+  menuToggle?.setAttribute("aria-expanded", "false");
+
   if (menuToggle) {
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Abrir menú");
     menuToggle.innerHTML = '<i data-lucide="menu"></i>';
-    refreshIcons();
   }
+
+  document.body.classList.remove("menu-open");
+
+  refreshIcons();
 }
 
 menuToggle?.addEventListener("click", () => {
-  const isOpen = mainNav.classList.toggle("open");
+  const opened = mainNav.classList.toggle("open");
 
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
-  menuToggle.setAttribute(
-    "aria-label",
-    isOpen ? "Cerrar menú" : "Abrir menú"
-  );
+  menuToggle.setAttribute("aria-expanded", String(opened));
 
-  menuToggle.innerHTML = isOpen
+  menuToggle.innerHTML = opened
     ? '<i data-lucide="x"></i>'
     : '<i data-lucide="menu"></i>';
 
-  refreshIcons();
-});
+  document.body.classList.toggle("menu-open", opened);
 
-navLinks.forEach(link => {
-  link.addEventListener("click", closeMobileMenu);
+  refreshIcons();
 });
 
 $$(".main-nav a").forEach(link => {
@@ -97,39 +85,88 @@ $$(".main-nav a").forEach(link => {
 });
 
 
-// Resaltar sección actual en la navegación
-const pageSections = $$("#inicio, #productos, #especiales, #nosotros, #contacto");
-
+// Navegación activa
 if ("IntersectionObserver" in window) {
-  const navigationObserver = new IntersectionObserver(entries => {
+  const sectionObserver = new IntersectionObserver(entries => {
     entries.forEach(entry => {
       if (!entry.isIntersecting) return;
 
       navLinks.forEach(link => {
-        const isActive =
-          link.getAttribute("href") === `#${entry.target.id}`;
-
-        link.classList.toggle("active", isActive);
+        link.classList.toggle(
+          "active",
+          link.getAttribute("href") === `#${entry.target.id}`
+        );
       });
     });
   }, {
-    root: null,
-    threshold: 0.25,
+    threshold: 0.2,
     rootMargin: "-15% 0px -50% 0px"
   });
 
-  pageSections.forEach(section => {
-    navigationObserver.observe(section);
-  });
+  $$("#inicio, #productos, #especiales, #nosotros, #contacto")
+    .forEach(section => sectionObserver.observe(section));
 }
 
 
-/* =========================================
-   4. NOTIFICACIONES
-========================================= */
+/* ============================================
+   4. SCROLL NATURAL
+============================================ */
+
+// No utilizamos scroll-snap ni contenedores con
+// altura fija para el desplazamiento vertical.
+
+function enableNaturalScroll() {
+  document.documentElement.style.height = "auto";
+  document.documentElement.style.overflowY = "auto";
+
+  document.body.style.height = "auto";
+  document.body.style.overflowX = "hidden";
+
+  const container = $(".page-container");
+
+  if (container) {
+    container.style.height = "auto";
+    container.style.maxHeight = "none";
+    container.style.overflowY = "visible";
+    container.style.overflowX = "visible";
+    container.style.scrollSnapType = "none";
+  }
+
+  $$(".page-section").forEach(section => {
+    section.style.scrollSnapAlign = "none";
+  });
+}
+
+// Ejecutar al iniciar
+enableNaturalScroll();
+
+// Permitir que los enlaces internos hagan scroll natural
+$$('a[href^="#"]').forEach(link => {
+  link.addEventListener("click", event => {
+    const target = $(link.getAttribute("href"));
+
+    if (!target) return;
+
+    event.preventDefault();
+
+    closeMobileMenu();
+
+    target.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+    history.replaceState(null, "", link.getAttribute("href"));
+  });
+});
+
+
+/* ============================================
+   5. TOAST
+============================================ */
 
 const toast = $("#toast");
-let toastTimeout;
+let toastTimer;
 
 function showToast(message) {
   if (!toast) return;
@@ -137,33 +174,35 @@ function showToast(message) {
   toast.textContent = message;
   toast.classList.add("show");
 
-  clearTimeout(toastTimeout);
+  clearTimeout(toastTimer);
 
-  toastTimeout = setTimeout(() => {
+  toastTimer = setTimeout(() => {
     toast.classList.remove("show");
-  }, 2400);
+  }, 2300);
 }
 
 
-/* =========================================
-   5. FILTROS DE PRODUCTOS
-========================================= */
+/* ============================================
+   6. FILTROS DE PRODUCTOS
+============================================ */
 
 const filterButtons = $$(".filter-button");
 const productCards = $$(".product-card");
 const productCount = $("#productCount");
 
-function filterProducts(category) {
-  let visibleCount = 0;
+const productGrid = $("#productGrid");
+
+function filterProducts(category = "all") {
+  let count = 0;
 
   productCards.forEach(card => {
-    const matches =
+    const visible =
       category === "all" ||
       card.dataset.category === category;
 
-    card.hidden = !matches;
+    card.hidden = !visible;
 
-    if (matches) visibleCount++;
+    if (visible) count++;
   });
 
   filterButtons.forEach(button => {
@@ -175,63 +214,59 @@ function filterProducts(category) {
 
   if (productCount) {
     productCount.textContent =
-      `${visibleCount} ${visibleCount === 1 ? "producto" : "productos"}`;
+      `${count} ${count === 1 ? "producto" : "productos"}`;
   }
 
-  // Volver al inicio del carrusel al cambiar categoría
-  $("#productGrid")?.scrollTo({
-    left: 0,
-    behavior: "smooth"
-  });
+  if (productGrid) {
+    productGrid.scrollTo({
+      left: 0,
+      behavior: "smooth"
+    });
+  }
 }
 
 filterButtons.forEach(button => {
   button.addEventListener("click", () => {
-    filterProducts(button.dataset.filter || "all");
+    filterProducts(button.dataset.filter);
   });
 });
 
-filterProducts("all");
+filterProducts();
 
 
-/* =========================================
-   6. CARRUSEL DE PRODUCTOS
-========================================= */
+/* ============================================
+   7. CARRUSEL
+============================================ */
 
-const productGrid = $("#productGrid");
-
-const productsPrev = $("#productsPrev");
-const productsNext = $("#productsNext");
-
-function scrollProducts(direction) {
+function moveCarousel(direction) {
   if (!productGrid) return;
 
-  const firstVisibleCard = productCards.find(card => !card.hidden);
+  const visibleCard = productCards.find(card => !card.hidden);
 
-  const cardWidth = firstVisibleCard
-    ? firstVisibleCard.getBoundingClientRect().width
+  const width = visibleCard
+    ? visibleCard.getBoundingClientRect().width
     : 270;
 
   const gap = 22;
 
   productGrid.scrollBy({
-    left: direction * (cardWidth + gap) * 2,
+    left: direction * (width + gap) * 2,
     behavior: "smooth"
   });
 }
 
-productsPrev?.addEventListener("click", () => {
-  scrollProducts(-1);
+$("#productsPrev")?.addEventListener("click", () => {
+  moveCarousel(-1);
 });
 
-productsNext?.addEventListener("click", () => {
-  scrollProducts(1);
+$("#productsNext")?.addEventListener("click", () => {
+  moveCarousel(1);
 });
 
 
-/* =========================================
-   7. CARRITO
-========================================= */
+/* ============================================
+   8. CARRITO
+============================================ */
 
 const cartDrawer = $("#cartDrawer");
 const cartBackdrop = $("#cartBackdrop");
@@ -242,10 +277,8 @@ const closeCartButton = $("#closeCart");
 const cartItemsContainer = $("#cartItems");
 const cartCount = $("#cartCount");
 const cartTotal = $("#cartTotal");
-const checkoutButton = $("#checkout");
 
 let cart = [];
-
 
 function openCart() {
   cartDrawer?.classList.add("open");
@@ -258,7 +291,9 @@ function closeCart() {
   cartDrawer?.classList.remove("open");
   cartBackdrop?.classList.remove("open");
 
+  // Restaurar el scroll natural
   document.body.style.overflow = "";
+  document.documentElement.style.overflowY = "auto";
 }
 
 bagButton?.addEventListener("click", openCart);
@@ -267,10 +302,10 @@ cartBackdrop?.addEventListener("click", closeCart);
 
 
 function addToCart(name, price) {
-  const existingItem = cart.find(item => item.name === name);
+  const existing = cart.find(item => item.name === name);
 
-  if (existingItem) {
-    existingItem.quantity++;
+  if (existing) {
+    existing.quantity++;
   } else {
     cart.push({
       name,
@@ -280,7 +315,7 @@ function addToCart(name, price) {
   }
 
   updateCart();
-  showToast(`${name} agregado al carrito`);
+  showToast(`${name} agregado 🍩`);
 }
 
 
@@ -291,7 +326,7 @@ function removeFromCart(name) {
 
 
 function changeQuantity(name, amount) {
-  const item = cart.find(product => product.name === name);
+  const item = cart.find(item => item.name === name);
 
   if (!item) return;
 
@@ -309,25 +344,20 @@ function changeQuantity(name, amount) {
 function updateCart() {
   if (!cartItemsContainer) return;
 
-  const totalItems = cart.reduce(
+  const quantity = cart.reduce(
     (sum, item) => sum + item.quantity,
     0
   );
 
-  const totalPrice = cart.reduce(
+  const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
 
-  if (cartCount) {
-    cartCount.textContent = totalItems;
-  }
+  if (cartCount) cartCount.textContent = quantity;
+  if (cartTotal) cartTotal.textContent = money(total);
 
-  if (cartTotal) {
-    cartTotal.textContent = money(totalPrice);
-  }
-
-  if (cart.length === 0) {
+  if (!cart.length) {
     cartItemsContainer.innerHTML = `
       <div class="cart-empty">
         <span>🍩</span>
@@ -345,7 +375,7 @@ function updateCart() {
         <h4>${escapeHTML(item.name)}</h4>
         <p>
           ${money(item.price)} × ${item.quantity}
-          = <strong>${money(item.price * item.quantity)}</strong>
+          = ${money(item.price * item.quantity)}
         </p>
 
         <div class="cart-quantity">
@@ -353,7 +383,6 @@ function updateCart() {
             type="button"
             data-action="decrease"
             data-name="${escapeHTML(item.name)}"
-            aria-label="Disminuir cantidad"
           >−</button>
 
           <span>${item.quantity}</span>
@@ -362,7 +391,6 @@ function updateCart() {
             type="button"
             data-action="increase"
             data-name="${escapeHTML(item.name)}"
-            aria-label="Aumentar cantidad"
           >+</button>
         </div>
       </div>
@@ -371,7 +399,7 @@ function updateCart() {
         type="button"
         data-action="remove"
         data-name="${escapeHTML(item.name)}"
-        aria-label="Eliminar ${escapeHTML(item.name)}"
+        aria-label="Eliminar producto"
       >
         <i data-lucide="trash-2"></i>
       </button>
@@ -382,37 +410,14 @@ function updateCart() {
 }
 
 
-// Delegación de eventos para los controles del carrito
-cartItemsContainer?.addEventListener("click", event => {
-  const button = event.target.closest("button[data-action]");
-
-  if (!button) return;
-
-  const name = button.dataset.name;
-  const action = button.dataset.action;
-
-  if (action === "increase") {
-    changeQuantity(name, 1);
-  }
-
-  if (action === "decrease") {
-    changeQuantity(name, -1);
-  }
-
-  if (action === "remove") {
-    removeFromCart(name);
-  }
-});
-
-
-// Agregar productos
+// Botones de los productos
 $$(".add-button, .product-add").forEach(button => {
   button.addEventListener("click", () => {
     const name = button.dataset.name;
-    const price = button.dataset.price;
+    const price = Number(button.dataset.price);
 
-    if (!name || !Number.isFinite(Number(price))) {
-      console.warn("Producto con información incompleta:", button);
+    if (!name || !Number.isFinite(price)) {
+      console.error("Producto inválido:", button);
       return;
     }
 
@@ -421,13 +426,37 @@ $$(".add-button, .product-add").forEach(button => {
 });
 
 
-/* =========================================
-   8. PEDIDOS POR WHATSAPP
-========================================= */
+// Acciones dentro del carrito
+cartItemsContainer?.addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
 
-checkoutButton?.addEventListener("click", () => {
-  if (cart.length === 0) {
-    showToast("Primero agrega algo al carrito");
+  if (!button) return;
+
+  const name = button.dataset.name;
+
+  switch (button.dataset.action) {
+    case "increase":
+      changeQuantity(name, 1);
+      break;
+
+    case "decrease":
+      changeQuantity(name, -1);
+      break;
+
+    case "remove":
+      removeFromCart(name);
+      break;
+  }
+});
+
+
+/* ============================================
+   9. WHATSAPP
+============================================ */
+
+$("#checkout")?.addEventListener("click", () => {
+  if (!cart.length) {
+    showToast("Tu carrito está vacío");
     return;
   }
 
@@ -436,15 +465,15 @@ checkoutButton?.addEventListener("click", () => {
     0
   );
 
-  let message = "¡Hola! Quiero realizar este pedido 🍩\n\n";
+  let message = "¡Hola! Quiero hacer un pedido 🍩\n\n";
 
   cart.forEach(item => {
     message +=
       `• ${item.name} x${item.quantity} — ${money(item.price * item.quantity)}\n`;
   });
 
-  message += `\nTotal: ${money(total)}`;
-  message += "\n\n¡Muchas gracias!";
+  message += `\nTOTAL: ${money(total)}`;
+  message += "\n\n¡Gracias!";
 
   const url =
     `https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -453,9 +482,9 @@ checkoutButton?.addEventListener("click", () => {
 });
 
 
-/* =========================================
-   9. CERRAR CON ESCAPE
-========================================= */
+/* ============================================
+   10. TECLADO
+============================================ */
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
@@ -465,9 +494,9 @@ document.addEventListener("keydown", event => {
 });
 
 
-/* =========================================
-   10. ESCENA 3D — THREE.JS
-========================================= */
+/* ============================================
+   11. THREE.JS — MODELO 3D
+============================================ */
 
 const shopScene = $("#shopScene");
 
@@ -477,28 +506,28 @@ let scene = null;
 let camera = null;
 
 let modelPivot = null;
+
 let modelLoaded = false;
 let modelLoading = false;
+let sceneInitialized = false;
 
 let animationFrame = null;
 let sceneVisible = false;
+
 let resizeObserver = null;
 
-let pointerX = 0;
-let pointerY = 0;
-
-let targetRotationY = 0;
 let targetRotationX = 0;
+let targetRotationY = 0;
 
-let currentRotationY = 0;
 let currentRotationX = 0;
+let currentRotationY = 0;
 
-let lastFrameTime = 0;
+let previousTime = 0;
 
 
-/* -----------------------------------------
-   Mensajes del espacio 3D
------------------------------------------ */
+/* --------------------------------------------
+   Mensajes de carga
+-------------------------------------------- */
 
 function setSceneMessage(message) {
   const placeholder = $(".scene-placeholder", shopScene);
@@ -515,59 +544,51 @@ function setSceneMessage(message) {
 }
 
 
-/* -----------------------------------------
+/* --------------------------------------------
    Crear iluminación
------------------------------------------ */
+-------------------------------------------- */
 
-function createLights() {
-  // Luz ambiental suave
+function addLights() {
   const ambient = new THREE.HemisphereLight(
-    0xffe5cb,
-    0x302017,
-    2.0
+    0xffe8d2,
+    0x33241b,
+    2
   );
 
   scene.add(ambient);
 
-  // Luz principal
-  const mainLight = new THREE.DirectionalLight(
-    0xffe0c2,
-    3.2
+  const keyLight = new THREE.DirectionalLight(
+    0xffe1c4,
+    3
   );
 
-  mainLight.position.set(6, 10, 7);
-  scene.add(mainLight);
+  keyLight.position.set(6, 9, 7);
+  scene.add(keyLight);
 
-  // Luz secundaria
   const fillLight = new THREE.DirectionalLight(
     0xffffff,
-    1.3
+    1.5
   );
 
-  fillLight.position.set(-7, 4, -5);
+  fillLight.position.set(-6, 4, -5);
   scene.add(fillLight);
 
-  // Luz cálida frontal
   const warmLight = new THREE.PointLight(
     0xffa15a,
-    35,
+    25,
     30
   );
 
-  warmLight.position.set(0, 3, 7);
+  warmLight.position.set(0, 3, 6);
   scene.add(warmLight);
 }
 
 
-/* -----------------------------------------
-   Crear renderer y cámara
------------------------------------------ */
+/* --------------------------------------------
+   Inicializar renderer
+-------------------------------------------- */
 
-function create3DScene() {
-  if (!shopScene) {
-    throw new Error("No se encontró el elemento #shopScene");
-  }
-
+function createScene() {
   const width = Math.max(shopScene.clientWidth, 1);
   const height = Math.max(shopScene.clientHeight, 1);
 
@@ -582,15 +603,15 @@ function create3DScene() {
   );
 
   renderer = new THREE.WebGLRenderer({
-    alpha: false,
     antialias: true,
+    alpha: false,
     powerPreference: "high-performance"
   });
 
   renderer.setSize(width, height);
 
   renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio || 1, 1.75)
+    Math.min(window.devicePixelRatio || 1, 1.5)
   );
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -600,92 +621,76 @@ function create3DScene() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  renderer.domElement.setAttribute(
-    "aria-label",
-    "Vista 3D de nuestra tienda de donas"
-  );
-
   shopScene.appendChild(renderer.domElement);
 
-  createLights();
+  addLights();
 
-  // Cámara inicial mientras llega el modelo
   camera.position.set(6, 5, 8);
   camera.lookAt(0, 0, 0);
 
   renderer.render(scene, camera);
 
-  resizeObserver = new ResizeObserver(() => {
-    resize3D();
-  });
-
+  resizeObserver = new ResizeObserver(resizeScene);
   resizeObserver.observe(shopScene);
-
-  window.addEventListener("resize", resize3D);
 }
 
 
-/* -----------------------------------------
-   Ajustar cámara al tamaño del modelo
------------------------------------------ */
+/* --------------------------------------------
+   Encuadrar automáticamente el modelo
+-------------------------------------------- */
 
-function fitCameraToModel(object) {
+function fitModelToCamera(object) {
   if (!object || !camera) return;
 
-  // Calcular límites reales del objeto
+  object.updateMatrixWorld(true);
+
   const box = new THREE.Box3().setFromObject(object);
 
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
+  if (box.isEmpty()) {
+    throw new Error("El modelo 3D está vacío.");
+  }
 
-  box.getSize(size);
-  box.getCenter(center);
+  const originalSize = new THREE.Vector3();
+  box.getSize(originalSize);
 
-  const maxDimension = Math.max(
-    size.x,
-    size.y,
-    size.z
+  const largestDimension = Math.max(
+    originalSize.x,
+    originalSize.y,
+    originalSize.z
   );
 
-  if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
-    throw new Error(
-      "El modelo no tiene dimensiones válidas."
-    );
+  if (!Number.isFinite(largestDimension) || largestDimension <= 0) {
+    throw new Error("Las dimensiones del modelo no son válidas.");
   }
 
-  // Normalizar el tamaño del modelo
-  const scale = CONFIG.MODEL_SIZE / maxDimension;
+  // Ajustar modelo a un tamaño normalizado
+  const scale = CONFIG.MODEL_SIZE / largestDimension;
 
   object.scale.setScalar(scale);
-
-  // Actualizar transformaciones
   object.updateMatrixWorld(true);
 
-  // Volver a calcular límites después de escalar
-  const normalizedBox = new THREE.Box3().setFromObject(object);
-  const normalizedCenter = new THREE.Vector3();
+  // Recalcular centro después de escalar
+  const scaledBox = new THREE.Box3().setFromObject(object);
+  const center = new THREE.Vector3();
 
-  normalizedBox.getCenter(normalizedCenter);
+  scaledBox.getCenter(center);
 
-  // Centrar el modelo incluso si su origen está desplazado
-  object.position.sub(normalizedCenter);
-
+  // Centrar el objeto en el mundo
+  object.position.sub(center);
   object.updateMatrixWorld(true);
 
-  // Obtener una esfera que contenga el modelo completo
+  // Esfera envolvente para encuadre
+  const finalBox = new THREE.Box3().setFromObject(object);
   const sphere = new THREE.Sphere();
 
-  new THREE.Box3()
-    .setFromObject(object)
-    .getBoundingSphere(sphere);
-
-  if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) {
-    throw new Error("No se pudo calcular el tamaño del modelo.");
-  }
+  finalBox.getBoundingSphere(sphere);
 
   const radius = sphere.radius;
 
-  // Calcular distancia de cámara según FOV y proporción
+  if (!Number.isFinite(radius) || radius <= 0) {
+    throw new Error("No se pudo calcular el encuadre.");
+  }
+
   const verticalFov = THREE.MathUtils.degToRad(camera.fov);
 
   const aspect = Math.max(
@@ -706,16 +711,13 @@ function fitCameraToModel(object) {
     (radius / Math.sin(limitingFov / 2)) *
     CONFIG.CAMERA_PADDING;
 
-  // Perspectiva isométrica aproximada
-  const cameraDirection = new THREE.Vector3(
+  const direction = new THREE.Vector3(
     1,
-    0.72,
+    0.7,
     1
   ).normalize();
 
-  camera.position
-    .copy(cameraDirection)
-    .multiplyScalar(distance);
+  camera.position.copy(direction.multiplyScalar(distance));
 
   camera.near = Math.max(distance / 1000, 0.001);
   camera.far = Math.max(distance * 100, 100);
@@ -723,24 +725,20 @@ function fitCameraToModel(object) {
   camera.lookAt(0, 0, 0);
   camera.updateProjectionMatrix();
 
-  console.info("Modelo centrado y encuadrado:", {
-    dimensionesOriginales: {
-      x: size.x,
-      y: size.y,
-      z: size.z
-    },
-    escalaAplicada: scale,
-    radioFinal: radius,
-    distanciaCamara: distance
+  console.info("Encuadre automático completado", {
+    escala: scale,
+    dimensiones: originalSize,
+    radio: radius,
+    distancia: distance
   });
 }
 
 
-/* -----------------------------------------
-   Cargar modelo GLB / GLTF
------------------------------------------ */
+/* --------------------------------------------
+   Cargar archivo GLB
+-------------------------------------------- */
 
-async function load3DModel() {
+async function loadModel() {
   if (modelLoading || modelLoaded) return;
 
   modelLoading = true;
@@ -748,81 +746,71 @@ async function load3DModel() {
   setSceneMessage("Cargando nuestra tienda 3D...");
 
   try {
-    // Importación dinámica
     const { GLTFLoader } = await import(
       "three/addons/loaders/GLTFLoader.js"
     );
 
     const loader = new GLTFLoader();
 
-    console.info("Intentando cargar modelo:", CONFIG.MODEL_PATH);
-
     loader.load(
       CONFIG.MODEL_PATH,
 
-      // ÉXITO
       gltf => {
         try {
-          const loadedScene = gltf.scene;
+          const importedModel = gltf.scene;
 
-          if (!loadedScene) {
-            throw new Error("El archivo no contiene una escena 3D.");
+          if (!importedModel) {
+            throw new Error("El archivo no contiene una escena.");
           }
 
-          // Calcular centro original
-          const originalBox = new THREE.Box3().setFromObject(loadedScene);
+          const initialBox = new THREE.Box3().setFromObject(importedModel);
 
-          if (originalBox.isEmpty()) {
-            throw new Error("El modelo está vacío.");
+          if (initialBox.isEmpty()) {
+            throw new Error("El modelo no contiene geometría visible.");
           }
 
-          const originalCenter = new THREE.Vector3();
-
-          originalBox.getCenter(originalCenter);
-
-          // Crear un grupo independiente para controlar el modelo
+          // Grupo que permite controlar todo el modelo
           modelPivot = new THREE.Group();
 
-          // Desplazar el modelo a su propio centro
-          loadedScene.position.sub(originalCenter);
+          // Centrar geometría dentro del grupo
+          const initialCenter = new THREE.Vector3();
+          initialBox.getCenter(initialCenter);
 
-          modelPivot.add(loadedScene);
+          importedModel.position.sub(initialCenter);
+
+          modelPivot.add(importedModel);
           scene.add(modelPivot);
 
-          // Ajustar escala y cámara
-          fitCameraToModel(modelPivot);
+          // Ajustar cámara y escala
+          fitModelToCamera(modelPivot);
 
-          // Materiales y sombras
-          loadedScene.traverse(object => {
-            if (!object.isMesh) return;
+          // Sombras
+          importedModel.traverse(child => {
+            if (!child.isMesh) return;
 
-            object.castShadow = true;
-            object.receiveShadow = true;
+            child.castShadow = true;
+            child.receiveShadow = true;
 
-            if (object.material) {
-              const materials = Array.isArray(object.material)
-                ? object.material
-                : [object.material];
+            const materials = Array.isArray(child.material)
+              ? child.material
+              : [child.material];
 
-              materials.forEach(material => {
-                material.needsUpdate = true;
-              });
-            }
+            materials.forEach(material => {
+              if (material) material.needsUpdate = true;
+            });
           });
 
           modelLoaded = true;
           modelLoading = false;
 
-          // Ocultar placeholder
           const placeholder = $(".scene-placeholder", shopScene);
 
           if (placeholder) {
             placeholder.style.display = "none";
           }
 
-          console.info("¡Modelo 3D cargado correctamente!");
+          console.info("Modelo cargado correctamente:", CONFIG.MODEL_PATH);
 
-          // Render inmediato
           renderer.render(scene, camera);
 
           if (sceneVisible) {
@@ -833,54 +821,47 @@ async function load3DModel() {
           console.error("Error preparando el modelo:", error);
 
           modelLoading = false;
-          setSceneMessage("No se pudo mostrar el modelo 3D.");
+
+          setSceneMessage("El archivo se cargó, pero no se pudo mostrar.");
         }
       },
 
-      // PROGRESO
       progress => {
         if (!progress.total) return;
 
         const percentage = Math.round(
-          (progress.loaded / progress.total) * 100
+          progress.loaded / progress.total * 100
         );
 
         setSceneMessage(`Cargando tienda... ${percentage}%`);
       },
 
-      // ERROR
       error => {
-        console.error(
-          "No se pudo cargar el archivo 3D:",
-          CONFIG.MODEL_PATH,
-          error
-        );
+        console.error("Error cargando modelo:", error);
 
         modelLoading = false;
 
         setSceneMessage(
-          "No se pudo cargar el modelo. Revisa assets/donut-shop.glb."
+          "No se encontró el modelo. Comprueba assets/donut-shop.glb."
         );
       }
     );
 
   } catch (error) {
-    console.error("Error iniciando Three.js o GLTFLoader:", error);
+    console.error("Error inicializando GLTFLoader:", error);
 
     modelLoading = false;
 
-    setSceneMessage(
-      "Error iniciando la escena 3D. Revisa la conexión y la consola."
-    );
+    setSceneMessage("Error iniciando el cargador 3D.");
   }
 }
 
 
-/* -----------------------------------------
+/* --------------------------------------------
    Redimensionar escena
------------------------------------------ */
+-------------------------------------------- */
 
-function resize3D() {
+function resizeScene() {
   if (!renderer || !camera || !shopScene) return;
 
   const width = Math.max(shopScene.clientWidth, 1);
@@ -891,32 +872,26 @@ function resize3D() {
 
   renderer.setSize(width, height);
 
-  // Reencuadrar el modelo al cambiar proporciones
   if (modelPivot) {
-    fitCameraToModel(modelPivot);
+    fitModelToCamera(modelPivot);
   }
 
   renderer.render(scene, camera);
 }
 
 
-/* -----------------------------------------
-   Movimiento con el mouse
------------------------------------------ */
+/* --------------------------------------------
+   Movimiento interactivo
+-------------------------------------------- */
 
 shopScene?.addEventListener("pointermove", event => {
   const rect = shopScene.getBoundingClientRect();
 
-  pointerX = (
-    (event.clientX - rect.left) / rect.width
-  ) * 2 - 1;
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = (event.clientY - rect.top) / rect.height;
 
-  pointerY = (
-    (event.clientY - rect.top) / rect.height
-  ) * 2 - 1;
-
-  targetRotationY = pointerX * 0.25;
-  targetRotationX = pointerY * 0.08;
+  targetRotationY = (x - 0.5) * 0.35;
+  targetRotationX = (y - 0.5) * 0.12;
 });
 
 shopScene?.addEventListener("pointerleave", () => {
@@ -925,37 +900,37 @@ shopScene?.addEventListener("pointerleave", () => {
 });
 
 
-/* -----------------------------------------
+/* --------------------------------------------
    Animación
------------------------------------------ */
+-------------------------------------------- */
 
 function animate(time = 0) {
   animationFrame = null;
 
-  if (!sceneVisible || !renderer || !scene || !camera) {
+  if (!sceneVisible || !renderer || !modelLoaded) {
     return;
   }
 
   const delta = Math.min(
-    (time - (lastFrameTime || time)) / 1000,
+    (time - (previousTime || time)) / 1000,
     0.05
   );
 
-  lastFrameTime = time;
+  previousTime = time;
+
+  currentRotationY = THREE.MathUtils.lerp(
+    currentRotationY,
+    targetRotationY,
+    1 - Math.exp(-5 * delta)
+  );
+
+  currentRotationX = THREE.MathUtils.lerp(
+    currentRotationX,
+    targetRotationX,
+    1 - Math.exp(-5 * delta)
+  );
 
   if (modelPivot) {
-    currentRotationY = THREE.MathUtils.lerp(
-      currentRotationY,
-      targetRotationY,
-      1 - Math.exp(-5 * delta)
-    );
-
-    currentRotationX = THREE.MathUtils.lerp(
-      currentRotationX,
-      targetRotationX,
-      1 - Math.exp(-5 * delta)
-    );
-
     modelPivot.rotation.y = currentRotationY;
     modelPivot.rotation.x = currentRotationX;
   }
@@ -967,10 +942,11 @@ function animate(time = 0) {
 
 
 function startAnimation() {
-  if (animationFrame !== null) return;
-  if (!sceneVisible) return;
+  if (animationFrame !== null || !sceneVisible || !modelLoaded) {
+    return;
+  }
 
-  lastFrameTime = 0;
+  previousTime = 0;
   animationFrame = requestAnimationFrame(animate);
 }
 
@@ -981,91 +957,97 @@ function stopAnimation() {
     animationFrame = null;
   }
 
-  lastFrameTime = 0;
+  previousTime = 0;
 }
 
 
-/* -----------------------------------------
-   Carga diferida según visibilidad
------------------------------------------ */
+/* --------------------------------------------
+   Iniciar escena 3D
+-------------------------------------------- */
 
-function initialize3D() {
+async function initialize3D() {
+  if (sceneInitialized) {
+    if (sceneVisible && modelLoaded) startAnimation();
+    return;
+  }
+
+  sceneInitialized = true;
+
+  try {
+    THREE = await import("three");
+
+    if (!shopScene) {
+      throw new Error("No existe #shopScene en el HTML.");
+    }
+
+    createScene();
+
+    await loadModel();
+
+  } catch (error) {
+    console.error("No se pudo iniciar Three.js:", error);
+
+    sceneInitialized = false;
+
+    setSceneMessage("No se pudo iniciar la escena 3D.");
+  }
+}
+
+
+/* --------------------------------------------
+   Carga diferida
+-------------------------------------------- */
+
+function setup3DObserver() {
   if (!shopScene) return;
 
   if (!("IntersectionObserver" in window)) {
     sceneVisible = true;
-
-    initializeThree();
+    initialize3D();
     return;
   }
 
-  const sceneObserver = new IntersectionObserver(entries => {
+  const observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
       sceneVisible = entry.isIntersecting;
 
       if (sceneVisible) {
-        initializeThree();
+        initialize3D();
       } else {
         stopAnimation();
       }
     });
   }, {
-    root: null,
     rootMargin: "300px 0px",
     threshold: 0
   });
 
-  sceneObserver.observe(shopScene);
+  observer.observe(shopScene);
 }
 
 
-async function initializeThree() {
-  if (renderer || modelLoading || modelLoaded) {
-    if (sceneVisible && modelLoaded) {
-      startAnimation();
-    }
-
-    return;
-  }
-
-  try {
-    // Importar Three.js
-    THREE = await import("three");
-
-    // Crear escena
-    create3DScene();
-
-    // Cargar archivo
-    await load3DModel();
-
-  } catch (error) {
-    console.error("No se pudo iniciar la escena:", error);
-
-    setSceneMessage(
-      "No se pudo iniciar la escena 3D."
-    );
-  }
-}
-
-
-/* =========================================
-   11. INICIAR APLICACIÓN
-========================================= */
+/* ============================================
+   12. INICIALIZACIÓN GENERAL
+============================================ */
 
 function initializeApp() {
+  enableNaturalScroll();
+
   refreshIcons();
 
   updateCart();
 
-  initialize3D();
+  setup3DObserver();
 
-  console.info("DONAS: aplicación iniciada correctamente.");
+  console.info("🍩 DONAS iniciado correctamente.");
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeApp, {
-    once: true
-  });
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeApp,
+    { once: true }
+  );
 } else {
   initializeApp();
 }
