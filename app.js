@@ -1,12 +1,31 @@
 
 /* =========================================
-   DONAS® — APP.JS
-   Navegación / Productos / Carrito / 3D
+   DONAS — APP.JS
+   Navegación, productos, carrito y escena 3D
 ========================================= */
 
 
 /* =========================================
-   01. UTILIDADES
+   1. CONFIGURACIÓN
+========================================= */
+
+const CONFIG = {
+  // Ruta del modelo 3D
+  MODEL_PATH: "./assets/donut-shop.glb",
+
+  // Número de WhatsApp con código de país
+  WHATSAPP_NUMBER: "593999999999",
+
+  // Tamaño visual deseado del modelo normalizado
+  MODEL_SIZE: 4.2,
+
+  // Separación de cámara respecto al modelo
+  CAMERA_PADDING: 1.35
+};
+
+
+/* =========================================
+   2. UTILIDADES
 ========================================= */
 
 const $ = (selector, parent = document) =>
@@ -15,300 +34,282 @@ const $ = (selector, parent = document) =>
 const $$ = (selector, parent = document) =>
   [...parent.querySelectorAll(selector)];
 
+const money = value =>
+  `$${Number(value).toFixed(2)}`;
+
+const escapeHTML = value =>
+  String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+
 function refreshIcons() {
-  if (window.lucide) {
+  if (window.lucide?.createIcons) {
     window.lucide.createIcons();
   }
 }
 
 
 /* =========================================
-   02. NAVEGACIÓN Y SCROLL
+   3. NAVEGACIÓN
 ========================================= */
 
-const pageContainer = $('.page-container');
-const sections = $$('.page-section');
-const navLinks = $$('.main-nav a');
+const menuToggle = $(".menu-toggle");
+const mainNav = $(".main-nav");
+const navLinks = $$(".nav-link");
 
-function setActiveNavigation(sectionId) {
-  navLinks.forEach(link => {
-    const target = link.getAttribute('href');
+function closeMobileMenu() {
+  mainNav?.classList.remove("open");
 
-    link.classList.toggle(
-      'active',
-      target === `#${sectionId}`
-    );
-  });
+  if (menuToggle) {
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "Abrir menú");
+    menuToggle.innerHTML = '<i data-lucide="menu"></i>';
+    refreshIcons();
+  }
 }
 
-// Detectar la sección visible.
-if (pageContainer && sections.length) {
-  const sectionObserver = new IntersectionObserver(
-    entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          setActiveNavigation(entry.target.id);
-        }
-      });
-    },
-    {
-      root: pageContainer,
-      threshold: 0.55
-    }
+menuToggle?.addEventListener("click", () => {
+  const isOpen = mainNav.classList.toggle("open");
+
+  menuToggle.setAttribute("aria-expanded", String(isOpen));
+  menuToggle.setAttribute(
+    "aria-label",
+    isOpen ? "Cerrar menú" : "Abrir menú"
   );
 
-  sections.forEach(section => {
-    sectionObserver.observe(section);
-  });
-}
+  menuToggle.innerHTML = isOpen
+    ? '<i data-lucide="x"></i>'
+    : '<i data-lucide="menu"></i>';
 
-// Cerrar menú móvil al navegar.
-const menuToggle = $('.menu-toggle');
-const mainNav = $('.main-nav');
+  refreshIcons();
+});
 
-if (menuToggle && mainNav) {
-  menuToggle.addEventListener('click', () => {
-    const isOpen = mainNav.classList.toggle('open');
+navLinks.forEach(link => {
+  link.addEventListener("click", closeMobileMenu);
+});
 
-    menuToggle.setAttribute(
-      'aria-expanded',
-      String(isOpen)
-    );
+$$(".main-nav a").forEach(link => {
+  link.addEventListener("click", closeMobileMenu);
+});
 
-    refreshIcons();
-  });
 
-  navLinks.forEach(link => {
-    link.addEventListener('click', () => {
-      mainNav.classList.remove('open');
-      menuToggle.setAttribute('aria-expanded', 'false');
-      refreshIcons();
+// Resaltar sección actual en la navegación
+const pageSections = $$("#inicio, #productos, #especiales, #nosotros, #contacto");
+
+if ("IntersectionObserver" in window) {
+  const navigationObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+
+      navLinks.forEach(link => {
+        const isActive =
+          link.getAttribute("href") === `#${entry.target.id}`;
+
+        link.classList.toggle("active", isActive);
+      });
     });
+  }, {
+    root: null,
+    threshold: 0.25,
+    rootMargin: "-15% 0px -50% 0px"
+  });
+
+  pageSections.forEach(section => {
+    navigationObserver.observe(section);
   });
 }
 
 
 /* =========================================
-   03. NOTIFICACIONES
+   4. NOTIFICACIONES
 ========================================= */
 
-const toast = $('#toast');
+const toast = $("#toast");
 let toastTimeout;
 
 function showToast(message) {
   if (!toast) return;
 
   toast.textContent = message;
-  toast.classList.add('show');
+  toast.classList.add("show");
 
   clearTimeout(toastTimeout);
 
   toastTimeout = setTimeout(() => {
-    toast.classList.remove('show');
+    toast.classList.remove("show");
   }, 2400);
 }
 
 
 /* =========================================
-   04. FILTROS DE PRODUCTOS
+   5. FILTROS DE PRODUCTOS
 ========================================= */
 
-const filterButtons = $$('.filter-button');
-const productCards = $$('.product-card');
-const productCount = $('#productCount');
+const filterButtons = $$(".filter-button");
+const productCards = $$(".product-card");
+const productCount = $("#productCount");
 
-function filterProducts(category = 'all') {
+function filterProducts(category) {
   let visibleCount = 0;
 
   productCards.forEach(card => {
-    const cardCategory = card.dataset.category;
+    const matches =
+      category === "all" ||
+      card.dataset.category === category;
 
-    const visible =
-      category === 'all' ||
-      cardCategory === category;
+    card.hidden = !matches;
 
-    card.hidden = !visible;
+    if (matches) visibleCount++;
+  });
 
-    if (visible) visibleCount++;
+  filterButtons.forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.filter === category
+    );
   });
 
   if (productCount) {
     productCount.textContent =
-      `${visibleCount} productos`;
+      `${visibleCount} ${visibleCount === 1 ? "producto" : "productos"}`;
   }
 
-  // Volver al inicio de la fila.
-  const track = $('#productGrid');
-
-  if (track) {
-    track.scrollTo({
-      left: 0,
-      behavior: 'smooth'
-    });
-  }
+  // Volver al inicio del carrusel al cambiar categoría
+  $("#productGrid")?.scrollTo({
+    left: 0,
+    behavior: "smooth"
+  });
 }
 
 filterButtons.forEach(button => {
-  button.addEventListener('click', () => {
-    filterButtons.forEach(item => {
-      item.classList.remove('active');
-    });
-
-    button.classList.add('active');
-
-    filterProducts(button.dataset.filter || 'all');
+  button.addEventListener("click", () => {
+    filterProducts(button.dataset.filter || "all");
   });
 });
 
-// Estado inicial.
-filterProducts('all');
+filterProducts("all");
 
 
 /* =========================================
-   05. DESPLAZAMIENTO HORIZONTAL
+   6. CARRUSEL DE PRODUCTOS
 ========================================= */
 
-const productsTrack = $('#productGrid');
-const productsPrev = $('#productsPrev');
-const productsNext = $('#productsNext');
+const productGrid = $("#productGrid");
+
+const productsPrev = $("#productsPrev");
+const productsNext = $("#productsNext");
 
 function scrollProducts(direction) {
-  if (!productsTrack) return;
+  if (!productGrid) return;
 
-  const card = $('.product-card:not([hidden])', productsTrack);
+  const firstVisibleCard = productCards.find(card => !card.hidden);
 
-  const amount = card
-    ? card.getBoundingClientRect().width + 18
-    : 280;
+  const cardWidth = firstVisibleCard
+    ? firstVisibleCard.getBoundingClientRect().width
+    : 270;
 
-  productsTrack.scrollBy({
-    left: amount * direction,
-    behavior: 'smooth'
+  const gap = 22;
+
+  productGrid.scrollBy({
+    left: direction * (cardWidth + gap) * 2,
+    behavior: "smooth"
   });
 }
 
-productsPrev?.addEventListener('click', () => {
+productsPrev?.addEventListener("click", () => {
   scrollProducts(-1);
 });
 
-productsNext?.addEventListener('click', () => {
+productsNext?.addEventListener("click", () => {
   scrollProducts(1);
 });
 
 
 /* =========================================
-   06. CARRITO
+   7. CARRITO
 ========================================= */
 
-const cartDrawer = $('#cartDrawer');
-const cartBackdrop = $('#cartBackdrop');
-const bagButton = $('#bagButton');
-const closeCartButton = $('#closeCart');
+const cartDrawer = $("#cartDrawer");
+const cartBackdrop = $("#cartBackdrop");
 
-const cartItemsContainer = $('#cartItems');
-const cartCount = $('#cartCount');
-const cartTotal = $('#cartTotal');
-const checkoutButton = $('#checkout');
+const bagButton = $("#bagButton");
+const closeCartButton = $("#closeCart");
+
+const cartItemsContainer = $("#cartItems");
+const cartCount = $("#cartCount");
+const cartTotal = $("#cartTotal");
+const checkoutButton = $("#checkout");
 
 let cart = [];
 
+
 function openCart() {
-  cartDrawer?.classList.add('active');
-  cartBackdrop?.classList.add('active');
+  cartDrawer?.classList.add("open");
+  cartBackdrop?.classList.add("open");
 
-  document.body.style.overflow = 'hidden';
-
-  cartDrawer?.setAttribute('aria-hidden', 'false');
-
-  refreshIcons();
+  document.body.style.overflow = "hidden";
 }
 
 function closeCart() {
-  cartDrawer?.classList.remove('active');
-  cartBackdrop?.classList.remove('active');
+  cartDrawer?.classList.remove("open");
+  cartBackdrop?.classList.remove("open");
 
-  document.body.style.overflow = '';
-
-  cartDrawer?.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = "";
 }
 
-bagButton?.addEventListener('click', openCart);
-closeCartButton?.addEventListener('click', closeCart);
-cartBackdrop?.addEventListener('click', closeCart);
+bagButton?.addEventListener("click", openCart);
+closeCartButton?.addEventListener("click", closeCart);
+cartBackdrop?.addEventListener("click", closeCart);
 
-// Cerrar con Escape.
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') {
-    closeCart();
-
-    mainNav?.classList.remove('open');
-    menuToggle?.setAttribute('aria-expanded', 'false');
-  }
-});
-
-
-/* =========================================
-   07. AÑADIR PRODUCTOS
-========================================= */
 
 function addToCart(name, price) {
-  const existingProduct = cart.find(
-    item => item.name === name
-  );
+  const existingItem = cart.find(item => item.name === name);
 
-  if (existingProduct) {
-    existingProduct.quantity++;
+  if (existingItem) {
+    existingItem.quantity++;
   } else {
     cart.push({
       name,
-      price,
+      price: Number(price),
       quantity: 1
     });
   }
 
-  renderCart();
-
+  updateCart();
   showToast(`${name} agregado al carrito`);
 }
 
-// Botones de productos.
-$$('.add-button, .product-add').forEach(button => {
-  button.addEventListener('click', () => {
-    const name = button.dataset.name;
-    const price = Number(button.dataset.price);
-
-    if (!name || !Number.isFinite(price) || price < 0) {
-      showToast('No se pudo agregar este producto');
-      return;
-    }
-
-    addToCart(name, price);
-  });
-});
-
-
-/* =========================================
-   08. ELIMINAR PRODUCTOS
-========================================= */
 
 function removeFromCart(name) {
   cart = cart.filter(item => item.name !== name);
-  renderCart();
+  updateCart();
 }
 
 
-/* =========================================
-   09. ACTUALIZAR CARRITO
-========================================= */
+function changeQuantity(name, amount) {
+  const item = cart.find(product => product.name === name);
 
-function formatPrice(value) {
-  return `$${value.toFixed(2)}`;
+  if (!item) return;
+
+  item.quantity += amount;
+
+  if (item.quantity <= 0) {
+    removeFromCart(name);
+    return;
+  }
+
+  updateCart();
 }
 
-function renderCart() {
+
+function updateCart() {
   if (!cartItemsContainer) return;
 
-  const totalQuantity = cart.reduce(
+  const totalItems = cart.reduce(
     (sum, item) => sum + item.quantity,
     0
   );
@@ -319,455 +320,752 @@ function renderCart() {
   );
 
   if (cartCount) {
-    cartCount.textContent = totalQuantity;
+    cartCount.textContent = totalItems;
   }
 
   if (cartTotal) {
-    cartTotal.textContent = formatPrice(totalPrice);
-  }
-
-  if (checkoutButton) {
-    checkoutButton.disabled = cart.length === 0;
+    cartTotal.textContent = money(totalPrice);
   }
 
   if (cart.length === 0) {
     cartItemsContainer.innerHTML = `
       <div class="cart-empty">
-        <i data-lucide="shopping-bag"></i>
-        <p>Tu bolsa está vacía.</p>
-        <p>¡Elige algo delicioso!</p>
+        <span>🍩</span>
+        <p>Tu carrito está vacío.</p>
+        <small>¡Agrega algo delicioso!</small>
       </div>
     `;
 
-    refreshIcons();
     return;
   }
 
   cartItemsContainer.innerHTML = cart.map(item => `
     <div class="cart-item">
-      <div class="cart-item-info">
-        <span class="cart-item-name">
-          ${escapeHTML(item.name)}
-        </span>
+      <div>
+        <h4>${escapeHTML(item.name)}</h4>
+        <p>
+          ${money(item.price)} × ${item.quantity}
+          = <strong>${money(item.price * item.quantity)}</strong>
+        </p>
 
-        <span class="cart-item-price">
-          ${formatPrice(item.price * item.quantity)}
-        </span>
+        <div class="cart-quantity">
+          <button
+            type="button"
+            data-action="decrease"
+            data-name="${escapeHTML(item.name)}"
+            aria-label="Disminuir cantidad"
+          >−</button>
+
+          <span>${item.quantity}</span>
+
+          <button
+            type="button"
+            data-action="increase"
+            data-name="${escapeHTML(item.name)}"
+            aria-label="Aumentar cantidad"
+          >+</button>
+        </div>
       </div>
 
-      <div class="cart-item-actions">
-        <span class="cart-item-quantity">
-          x${item.quantity}
-        </span>
-
-        <button
-          class="remove-item"
-          type="button"
-          data-remove="${escapeHTML(item.name)}"
-          aria-label="Eliminar ${escapeHTML(item.name)}"
-        >
-          <i data-lucide="trash-2"></i>
-        </button>
-      </div>
+      <button
+        type="button"
+        data-action="remove"
+        data-name="${escapeHTML(item.name)}"
+        aria-label="Eliminar ${escapeHTML(item.name)}"
+      >
+        <i data-lucide="trash-2"></i>
+      </button>
     </div>
-  `).join('');
-
-  $$('.remove-item', cartItemsContainer).forEach(button => {
-    button.addEventListener('click', () => {
-      removeFromCart(button.dataset.remove);
-    });
-  });
+  `).join("");
 
   refreshIcons();
 }
 
-// Evitar insertar nombres directamente como HTML.
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#039;'
-  })[char]);
-}
 
-// Estado inicial.
-renderCart();
+// Delegación de eventos para los controles del carrito
+cartItemsContainer?.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button) return;
+
+  const name = button.dataset.name;
+  const action = button.dataset.action;
+
+  if (action === "increase") {
+    changeQuantity(name, 1);
+  }
+
+  if (action === "decrease") {
+    changeQuantity(name, -1);
+  }
+
+  if (action === "remove") {
+    removeFromCart(name);
+  }
+});
+
+
+// Agregar productos
+$$(".add-button, .product-add").forEach(button => {
+  button.addEventListener("click", () => {
+    const name = button.dataset.name;
+    const price = button.dataset.price;
+
+    if (!name || !Number.isFinite(Number(price))) {
+      console.warn("Producto con información incompleta:", button);
+      return;
+    }
+
+    addToCart(name, price);
+  });
+});
 
 
 /* =========================================
-   10. CHECKOUT DEMO
+   8. PEDIDOS POR WHATSAPP
 ========================================= */
 
-checkoutButton?.addEventListener('click', () => {
-  if (!cart.length) return;
+checkoutButton?.addEventListener("click", () => {
+  if (cart.length === 0) {
+    showToast("Primero agrega algo al carrito");
+    return;
+  }
 
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
 
-  const orderSummary = cart
-    .map(item =>
-      `${item.quantity}x ${item.name}`
-    )
-    .join('\n');
+  let message = "¡Hola! Quiero realizar este pedido 🍩\n\n";
 
-  const message = [
-    '¡Hola! Quiero hacer este pedido:',
-    '',
-    orderSummary,
-    '',
-    `Total: ${formatPrice(total)}`
-  ].join('\n');
+  cart.forEach(item => {
+    message +=
+      `• ${item.name} x${item.quantity} — ${money(item.price * item.quantity)}\n`;
+  });
 
-  // Cambia este número por el WhatsApp real de la tienda.
-  const whatsappNumber = '593999999999';
+  message += `\nTotal: ${money(total)}`;
+  message += "\n\n¡Muchas gracias!";
 
-  const whatsappURL =
-    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+  const url =
+    `https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
-  window.open(whatsappURL, '_blank', 'noopener,noreferrer');
-
-  showToast('Preparando tu pedido...');
+  window.open(url, "_blank", "noopener,noreferrer");
 });
 
 
 /* =========================================
-   11. ESCENA 3D - CARGA DIFERIDA
+   9. CERRAR CON ESCAPE
 ========================================= */
 
-const sceneElement = $('#shopScene');
-const scenePlaceholder = $('.scene-placeholder');
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeCart();
+    closeMobileMenu();
+  }
+});
 
+
+/* =========================================
+   10. ESCENA 3D — THREE.JS
+========================================= */
+
+const shopScene = $("#shopScene");
+
+let THREE = null;
 let renderer = null;
-let animationFrame = null;
-let sceneIsVisible = false;
-let sceneInitialized = false;
+let scene = null;
+let camera = null;
 
-let sceneCamera = null;
-let shopScene = null;
-let shopModel = null;
+let modelPivot = null;
+let modelLoaded = false;
+let modelLoading = false;
+
+let animationFrame = null;
+let sceneVisible = false;
+let resizeObserver = null;
 
 let pointerX = 0;
 let pointerY = 0;
 
-const MODEL_PATH = './assets/donut-shop.glb';
+let targetRotationY = 0;
+let targetRotationX = 0;
 
-function updatePlaceholder(message) {
-  if (!scenePlaceholder) return;
+let currentRotationY = 0;
+let currentRotationX = 0;
 
-  scenePlaceholder.innerHTML = `
-    <i data-lucide="store"></i>
-    <p>${escapeHTML(message)}</p>
-  `;
+let lastFrameTime = 0;
 
-  refreshIcons();
+
+/* -----------------------------------------
+   Mensajes del espacio 3D
+----------------------------------------- */
+
+function setSceneMessage(message) {
+  const placeholder = $(".scene-placeholder", shopScene);
+
+  if (!placeholder) return;
+
+  placeholder.style.display = "flex";
+
+  const paragraph = $("p", placeholder);
+
+  if (paragraph) {
+    paragraph.textContent = message;
+  }
 }
 
-async function initialize3D() {
-  if (sceneInitialized || !sceneElement) return;
 
-  sceneInitialized = true;
+/* -----------------------------------------
+   Crear iluminación
+----------------------------------------- */
+
+function createLights() {
+  // Luz ambiental suave
+  const ambient = new THREE.HemisphereLight(
+    0xffe5cb,
+    0x302017,
+    2.0
+  );
+
+  scene.add(ambient);
+
+  // Luz principal
+  const mainLight = new THREE.DirectionalLight(
+    0xffe0c2,
+    3.2
+  );
+
+  mainLight.position.set(6, 10, 7);
+  scene.add(mainLight);
+
+  // Luz secundaria
+  const fillLight = new THREE.DirectionalLight(
+    0xffffff,
+    1.3
+  );
+
+  fillLight.position.set(-7, 4, -5);
+  scene.add(fillLight);
+
+  // Luz cálida frontal
+  const warmLight = new THREE.PointLight(
+    0xffa15a,
+    35,
+    30
+  );
+
+  warmLight.position.set(0, 3, 7);
+  scene.add(warmLight);
+}
+
+
+/* -----------------------------------------
+   Crear renderer y cámara
+----------------------------------------- */
+
+function create3DScene() {
+  if (!shopScene) {
+    throw new Error("No se encontró el elemento #shopScene");
+  }
+
+  const width = Math.max(shopScene.clientWidth, 1);
+  const height = Math.max(shopScene.clientHeight, 1);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x211b16);
+
+  camera = new THREE.PerspectiveCamera(
+    38,
+    width / height,
+    0.01,
+    1000
+  );
+
+  renderer = new THREE.WebGLRenderer({
+    alpha: false,
+    antialias: true,
+    powerPreference: "high-performance"
+  });
+
+  renderer.setSize(width, height);
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.75)
+  );
+
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  renderer.domElement.setAttribute(
+    "aria-label",
+    "Vista 3D de nuestra tienda de donas"
+  );
+
+  shopScene.appendChild(renderer.domElement);
+
+  createLights();
+
+  // Cámara inicial mientras llega el modelo
+  camera.position.set(6, 5, 8);
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+
+  resizeObserver = new ResizeObserver(() => {
+    resize3D();
+  });
+
+  resizeObserver.observe(shopScene);
+
+  window.addEventListener("resize", resize3D);
+}
+
+
+/* -----------------------------------------
+   Ajustar cámara al tamaño del modelo
+----------------------------------------- */
+
+function fitCameraToModel(object) {
+  if (!object || !camera) return;
+
+  // Calcular límites reales del objeto
+  const box = new THREE.Box3().setFromObject(object);
+
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+
+  box.getSize(size);
+  box.getCenter(center);
+
+  const maxDimension = Math.max(
+    size.x,
+    size.y,
+    size.z
+  );
+
+  if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
+    throw new Error(
+      "El modelo no tiene dimensiones válidas."
+    );
+  }
+
+  // Normalizar el tamaño del modelo
+  const scale = CONFIG.MODEL_SIZE / maxDimension;
+
+  object.scale.setScalar(scale);
+
+  // Actualizar transformaciones
+  object.updateMatrixWorld(true);
+
+  // Volver a calcular límites después de escalar
+  const normalizedBox = new THREE.Box3().setFromObject(object);
+  const normalizedCenter = new THREE.Vector3();
+
+  normalizedBox.getCenter(normalizedCenter);
+
+  // Centrar el modelo incluso si su origen está desplazado
+  object.position.sub(normalizedCenter);
+
+  object.updateMatrixWorld(true);
+
+  // Obtener una esfera que contenga el modelo completo
+  const sphere = new THREE.Sphere();
+
+  new THREE.Box3()
+    .setFromObject(object)
+    .getBoundingSphere(sphere);
+
+  if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) {
+    throw new Error("No se pudo calcular el tamaño del modelo.");
+  }
+
+  const radius = sphere.radius;
+
+  // Calcular distancia de cámara según FOV y proporción
+  const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+
+  const aspect = Math.max(
+    shopScene.clientWidth / Math.max(shopScene.clientHeight, 1),
+    0.1
+  );
+
+  const horizontalFov = 2 * Math.atan(
+    Math.tan(verticalFov / 2) * aspect
+  );
+
+  const limitingFov = Math.min(
+    verticalFov,
+    horizontalFov
+  );
+
+  const distance =
+    (radius / Math.sin(limitingFov / 2)) *
+    CONFIG.CAMERA_PADDING;
+
+  // Perspectiva isométrica aproximada
+  const cameraDirection = new THREE.Vector3(
+    1,
+    0.72,
+    1
+  ).normalize();
+
+  camera.position
+    .copy(cameraDirection)
+    .multiplyScalar(distance);
+
+  camera.near = Math.max(distance / 1000, 0.001);
+  camera.far = Math.max(distance * 100, 100);
+
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+
+  console.info("Modelo centrado y encuadrado:", {
+    dimensionesOriginales: {
+      x: size.x,
+      y: size.y,
+      z: size.z
+    },
+    escalaAplicada: scale,
+    radioFinal: radius,
+    distanciaCamara: distance
+  });
+}
+
+
+/* -----------------------------------------
+   Cargar modelo GLB / GLTF
+----------------------------------------- */
+
+async function load3DModel() {
+  if (modelLoading || modelLoaded) return;
+
+  modelLoading = true;
+
+  setSceneMessage("Cargando nuestra tienda 3D...");
 
   try {
-    updatePlaceholder('Preparando la tienda...');
-
-    // Importación dinámica: Three.js no se carga al abrir la web.
-    const THREE = await import('three');
-
+    // Importación dinámica
     const { GLTFLoader } = await import(
-      'three/addons/loaders/GLTFLoader.js'
+      "three/addons/loaders/GLTFLoader.js"
     );
 
-    if (!sceneElement.isConnected) return;
-
-    shopScene = new THREE.Scene();
-    shopScene.background = null;
-
-    // Cámara ortográfica para una perspectiva isométrica.
-    const aspect =
-      sceneElement.clientWidth /
-      Math.max(sceneElement.clientHeight, 1);
-
-    sceneCamera = new THREE.OrthographicCamera(
-      -5 * aspect,
-      5 * aspect,
-      5,
-      -5,
-      0.1,
-      1000
-    );
-
-    sceneCamera.position.set(8, 9, 8);
-    sceneCamera.lookAt(0, 0, 0);
-
-    // Luces.
-    const ambientLight = new THREE.AmbientLight(
-      0xffffff,
-      2
-    );
-
-    shopScene.add(ambientLight);
-
-    const mainLight = new THREE.DirectionalLight(
-      0xffdfbd,
-      2.5
-    );
-
-    mainLight.position.set(7, 12, 8);
-    shopScene.add(mainLight);
-
-    const fillLight = new THREE.DirectionalLight(
-      0xffffff,
-      0.8
-    );
-
-    fillLight.position.set(-7, 5, -5);
-    shopScene.add(fillLight);
-
-    // Renderizador optimizado.
-    renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: false,
-      powerPreference: 'low-power'
-    });
-
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, 1.5)
-    );
-
-    renderer.setSize(
-      sceneElement.clientWidth,
-      sceneElement.clientHeight
-    );
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-
-    sceneElement.appendChild(renderer.domElement);
-
-    // Cargar modelo externo local.
     const loader = new GLTFLoader();
 
+    console.info("Intentando cargar modelo:", CONFIG.MODEL_PATH);
+
     loader.load(
-      MODEL_PATH,
+      CONFIG.MODEL_PATH,
 
+      // ÉXITO
       gltf => {
-        shopModel = gltf.scene;
+        try {
+          const loadedScene = gltf.scene;
 
-        // Centrar modelo automáticamente.
-        const box = new THREE.Box3().setFromObject(shopModel);
-        const center = box.getCenter(new THREE.Vector3());
-        const size = box.getSize(new THREE.Vector3());
-
-        shopModel.position.sub(center);
-
-        // Ajustar escala visual a la cámara.
-        const maxDimension = Math.max(
-          size.x,
-          size.y,
-          size.z
-        );
-
-        const targetSize = 7;
-
-        if (maxDimension > 0) {
-          const scale = targetSize / maxDimension;
-          shopModel.scale.setScalar(scale);
-        }
-
-        // Calcular centro de nuevo después de escalar.
-        shopModel.position.y -= size.y * 0.05;
-
-        shopScene.add(shopModel);
-
-        // Mejorar materiales.
-        shopModel.traverse(object => {
-          if (!object.isMesh) return;
-
-          object.castShadow = false;
-          object.receiveShadow = false;
-
-          if (object.material) {
-            object.material.needsUpdate = true;
+          if (!loadedScene) {
+            throw new Error("El archivo no contiene una escena 3D.");
           }
-        });
 
-        if (scenePlaceholder) {
-          scenePlaceholder.style.display = 'none';
+          // Calcular centro original
+          const originalBox = new THREE.Box3().setFromObject(loadedScene);
+
+          if (originalBox.isEmpty()) {
+            throw new Error("El modelo está vacío.");
+          }
+
+          const originalCenter = new THREE.Vector3();
+
+          originalBox.getCenter(originalCenter);
+
+          // Crear un grupo independiente para controlar el modelo
+          modelPivot = new THREE.Group();
+
+          // Desplazar el modelo a su propio centro
+          loadedScene.position.sub(originalCenter);
+
+          modelPivot.add(loadedScene);
+          scene.add(modelPivot);
+
+          // Ajustar escala y cámara
+          fitCameraToModel(modelPivot);
+
+          // Materiales y sombras
+          loadedScene.traverse(object => {
+            if (!object.isMesh) return;
+
+            object.castShadow = true;
+            object.receiveShadow = true;
+
+            if (object.material) {
+              const materials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+
+              materials.forEach(material => {
+                material.needsUpdate = true;
+              });
+            }
+          });
+
+          modelLoaded = true;
+          modelLoading = false;
+
+          // Ocultar placeholder
+          const placeholder = $(".scene-placeholder", shopScene);
+
+          if (placeholder) {
+            placeholder.style.display = "none";
+          }
+
+          console.info("¡Modelo 3D cargado correctamente!");
+
+          // Render inmediato
+          renderer.render(scene, camera);
+
+          if (sceneVisible) {
+            startAnimation();
+          }
+
+        } catch (error) {
+          console.error("Error preparando el modelo:", error);
+
+          modelLoading = false;
+          setSceneMessage("No se pudo mostrar el modelo 3D.");
         }
-
-        resize3D();
-        start3DAnimation();
       },
 
-      undefined,
+      // PROGRESO
+      progress => {
+        if (!progress.total) return;
 
+        const percentage = Math.round(
+          (progress.loaded / progress.total) * 100
+        );
+
+        setSceneMessage(`Cargando tienda... ${percentage}%`);
+      },
+
+      // ERROR
       error => {
-        console.warn('No se pudo cargar el modelo 3D:', error);
+        console.error(
+          "No se pudo cargar el archivo 3D:",
+          CONFIG.MODEL_PATH,
+          error
+        );
 
-        updatePlaceholder(
-          'No se encontró el modelo. Revisa assets/donut-shop.glb'
+        modelLoading = false;
+
+        setSceneMessage(
+          "No se pudo cargar el modelo. Revisa assets/donut-shop.glb."
         );
       }
     );
 
-    // Redimensionar canvas cuando cambie el contenedor.
-    if ('ResizeObserver' in window) {
-      const resizeObserver = new ResizeObserver(resize3D);
-      resizeObserver.observe(sceneElement);
-    } else {
-      window.addEventListener('resize', resize3D);
+  } catch (error) {
+    console.error("Error iniciando Three.js o GLTFLoader:", error);
+
+    modelLoading = false;
+
+    setSceneMessage(
+      "Error iniciando la escena 3D. Revisa la conexión y la consola."
+    );
+  }
+}
+
+
+/* -----------------------------------------
+   Redimensionar escena
+----------------------------------------- */
+
+function resize3D() {
+  if (!renderer || !camera || !shopScene) return;
+
+  const width = Math.max(shopScene.clientWidth, 1);
+  const height = Math.max(shopScene.clientHeight, 1);
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height);
+
+  // Reencuadrar el modelo al cambiar proporciones
+  if (modelPivot) {
+    fitCameraToModel(modelPivot);
+  }
+
+  renderer.render(scene, camera);
+}
+
+
+/* -----------------------------------------
+   Movimiento con el mouse
+----------------------------------------- */
+
+shopScene?.addEventListener("pointermove", event => {
+  const rect = shopScene.getBoundingClientRect();
+
+  pointerX = (
+    (event.clientX - rect.left) / rect.width
+  ) * 2 - 1;
+
+  pointerY = (
+    (event.clientY - rect.top) / rect.height
+  ) * 2 - 1;
+
+  targetRotationY = pointerX * 0.25;
+  targetRotationX = pointerY * 0.08;
+});
+
+shopScene?.addEventListener("pointerleave", () => {
+  targetRotationY = 0;
+  targetRotationX = 0;
+});
+
+
+/* -----------------------------------------
+   Animación
+----------------------------------------- */
+
+function animate(time = 0) {
+  animationFrame = null;
+
+  if (!sceneVisible || !renderer || !scene || !camera) {
+    return;
+  }
+
+  const delta = Math.min(
+    (time - (lastFrameTime || time)) / 1000,
+    0.05
+  );
+
+  lastFrameTime = time;
+
+  if (modelPivot) {
+    currentRotationY = THREE.MathUtils.lerp(
+      currentRotationY,
+      targetRotationY,
+      1 - Math.exp(-5 * delta)
+    );
+
+    currentRotationX = THREE.MathUtils.lerp(
+      currentRotationX,
+      targetRotationX,
+      1 - Math.exp(-5 * delta)
+    );
+
+    modelPivot.rotation.y = currentRotationY;
+    modelPivot.rotation.x = currentRotationX;
+  }
+
+  renderer.render(scene, camera);
+
+  animationFrame = requestAnimationFrame(animate);
+}
+
+
+function startAnimation() {
+  if (animationFrame !== null) return;
+  if (!sceneVisible) return;
+
+  lastFrameTime = 0;
+  animationFrame = requestAnimationFrame(animate);
+}
+
+
+function stopAnimation() {
+  if (animationFrame !== null) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+
+  lastFrameTime = 0;
+}
+
+
+/* -----------------------------------------
+   Carga diferida según visibilidad
+----------------------------------------- */
+
+function initialize3D() {
+  if (!shopScene) return;
+
+  if (!("IntersectionObserver" in window)) {
+    sceneVisible = true;
+
+    initializeThree();
+    return;
+  }
+
+  const sceneObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      sceneVisible = entry.isIntersecting;
+
+      if (sceneVisible) {
+        initializeThree();
+      } else {
+        stopAnimation();
+      }
+    });
+  }, {
+    root: null,
+    rootMargin: "300px 0px",
+    threshold: 0
+  });
+
+  sceneObserver.observe(shopScene);
+}
+
+
+async function initializeThree() {
+  if (renderer || modelLoading || modelLoaded) {
+    if (sceneVisible && modelLoaded) {
+      startAnimation();
     }
 
-  } catch (error) {
-    console.error('Error inicializando Three.js:', error);
+    return;
+  }
 
-    updatePlaceholder(
-      'No se pudo iniciar la escena 3D'
+  try {
+    // Importar Three.js
+    THREE = await import("three");
+
+    // Crear escena
+    create3DScene();
+
+    // Cargar archivo
+    await load3DModel();
+
+  } catch (error) {
+    console.error("No se pudo iniciar la escena:", error);
+
+    setSceneMessage(
+      "No se pudo iniciar la escena 3D."
     );
   }
 }
 
 
 /* =========================================
-   12. AJUSTAR CÁMARA
+   11. INICIAR APLICACIÓN
 ========================================= */
 
-function resize3D() {
-  if (!renderer || !sceneCamera || !sceneElement) return;
-
-  const width = sceneElement.clientWidth;
-  const height = sceneElement.clientHeight;
-
-  if (!width || !height) return;
-
-  const aspect = width / height;
-  const viewSize = 5;
-
-  sceneCamera.left = -viewSize * aspect;
-  sceneCamera.right = viewSize * aspect;
-  sceneCamera.top = viewSize;
-  sceneCamera.bottom = -viewSize;
-
-  sceneCamera.updateProjectionMatrix();
-
-  renderer.setSize(width, height);
-}
-
-
-/* =========================================
-   13. MOVIMIENTO DE CÁMARA
-========================================= */
-
-sceneElement?.addEventListener('pointermove', event => {
-  const rect = sceneElement.getBoundingClientRect();
-
-  pointerX =
-    ((event.clientX - rect.left) / rect.width - 0.5) * 0.5;
-
-  pointerY =
-    ((event.clientY - rect.top) / rect.height - 0.5) * 0.3;
-});
-
-sceneElement?.addEventListener('pointerleave', () => {
-  pointerX = 0;
-  pointerY = 0;
-});
-
-
-/* =========================================
-   14. ANIMACIÓN 3D
-========================================= */
-
-function start3DAnimation() {
-  if (!renderer || !shopScene || !sceneCamera) return;
-  if (!sceneIsVisible) return;
-  if (animationFrame) return;
-
-  function animate() {
-    if (!sceneIsVisible) {
-      animationFrame = null;
-      return;
-    }
-
-    animationFrame = requestAnimationFrame(animate);
-
-    if (shopModel) {
-      // Movimiento muy sutil, sin marear.
-      shopModel.rotation.y +=
-        (pointerX * 0.10 - shopModel.rotation.y) * 0.025;
-    }
-
-    if (sceneCamera) {
-      sceneCamera.position.x +=
-        (8 + pointerX * 2 - sceneCamera.position.x) * 0.025;
-
-      sceneCamera.position.y +=
-        (9 - pointerY * 1.5 - sceneCamera.position.y) * 0.025;
-
-      sceneCamera.lookAt(0, 0, 0);
-    }
-
-    renderer.render(shopScene, sceneCamera);
-  }
-
-  animate();
-}
-
-function stop3DAnimation() {
-  if (animationFrame) {
-    cancelAnimationFrame(animationFrame);
-    animationFrame = null;
-  }
-}
-
-
-/* =========================================
-   15. ACTIVAR 3D SOLO CUANDO SEA NECESARIO
-========================================= */
-
-if (sceneElement) {
-  const sceneObserver = new IntersectionObserver(
-    entries => {
-      entries.forEach(entry => {
-        sceneIsVisible = entry.isIntersecting;
-
-        if (sceneIsVisible) {
-          if (!sceneInitialized) {
-            initialize3D();
-          } else {
-            start3DAnimation();
-          }
-        } else {
-          stop3DAnimation();
-        }
-      });
-    },
-    {
-      root: pageContainer || null,
-      rootMargin: '100px',
-      threshold: 0.05
-    }
-  );
-
-  sceneObserver.observe(sceneElement);
-}
-
-
-/* =========================================
-   16. ICONOS
-========================================= */
-
-document.addEventListener('DOMContentLoaded', () => {
+function initializeApp() {
   refreshIcons();
-});
 
-// Algunos CDN cargan Lucide después del módulo.
-window.addEventListener('load', refreshIcons);
+  updateCart();
 
-console.log('DONAS® — Sitio iniciado correctamente.');
+  initialize3D();
+
+  console.info("DONAS: aplicación iniciada correctamente.");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializeApp, {
+    once: true
+  });
+} else {
+  initializeApp();
+}
