@@ -1,46 +1,25 @@
-
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
   <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#11100e">
 
-  <meta
-    name="description"
-    content="DONAS® — Donas artesanales, café y momentos deliciosos."
-  >
+  <title>DONAS — Donuts & Coffee</title>
+  <meta name="description" content="Donas deliciosas, café y momentos dulces. ¡Descubre nuestro menú!">
 
-  <title>DONAS® — Donas & Coffee</title>
+  <link rel="icon" type="image/png"
+    href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f369.png">
+  <link rel="apple-touch-icon"
+    href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f369.png">
 
-  <!-- FAVICON: DONA PNG -->
-  <link
-    rel="icon"
-    type="image/png"
-    href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f369.png"
-  >
-
-  <link
-    rel="apple-touch-icon"
-    href="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f369.png"
-  >
-
-  <!-- GOOGLE FONTS -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap"
-    rel="stylesheet"
-  >
+  <link rel="stylesheet" href="./styles.css">
 
-  <!-- THREE.JS IMPORT MAP -->
+  <!-- Three.js para el modelo 3D -->
   <script type="importmap">
   {
     "imports": {
@@ -50,827 +29,559 @@
   }
   </script>
 
-  <!-- CSS -->
-  <link rel="stylesheet" href="./styles.css">
+  <!-- Ajustes visuales -->
+  <style>
+    /* Scroll natural, sin obligar a encajar cada sección */
+    html {
+      scroll-behavior: smooth;
+    }
 
+    .page-container {
+      height: auto !important;
+      min-height: 100vh;
+      overflow-y: visible !important;
+      scroll-snap-type: none !important;
+    }
+
+    .page-section {
+      scroll-snap-align: none !important;
+    }
+
+    /* Productos en tarjetas cuadradas */
+    .product-card {
+      aspect-ratio: 1 / 1;
+      min-width: 250px;
+      max-width: 290px;
+      flex: 0 0 270px;
+      overflow: hidden;
+    }
+
+    .product-card img,
+    .product-image img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+    }
+
+    .products-track {
+      align-items: stretch;
+    }
+
+    /* Navegación con más espacio */
+    .main-nav {
+      gap: 26px;
+    }
+
+    /* El menú de categorías puede desplazarse en móvil */
+    .filter-list {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 600px) {
+      .product-card {
+        flex-basis: 230px;
+        min-width: 230px;
+      }
+
+      .filter-list {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
-  <!-- ==================================
-       HEADER
-  =================================== -->
-
+  <!-- HEADER -->
   <header class="site-header">
-
-    <a href="#inicio" class="logo" aria-label="DONAS inicio">
-      <i data-lucide="circle-dot" class="logo-icon"></i>
-      DONAS<span>®</span>
+    <a href="#inicio" class="logo">
+      <span class="logo-icon">🍩</span>
+      <span>DONAS<span class="logo-dot">.</span></span>
     </a>
 
-    <nav class="main-nav" aria-label="Navegación principal">
+    <nav class="main-nav">
+      <a href="#inicio" class="nav-link active">Inicio</a>
+      <a href="#productos" class="nav-link">Menú</a>
+      <a href="#especiales" class="nav-link">Especiales</a>
+      <a href="#nosotros" class="nav-link">Nosotros</a>
+      <a href="#contacto" class="nav-link">Contacto</a>
 
-      <a href="#inicio" class="active">
-        MENÚ
-      </a>
-
-      <a href="#productos">
-        PRODUCTOS
-      </a>
-
-    </nav>
-
-    <div class="header-actions">
-
-      <button
-        class="cart-button"
-        id="bagButton"
-        type="button"
-        aria-label="Abrir carrito"
-      >
+      <button class="cart-button" id="bagButton" aria-label="Abrir carrito">
         <i data-lucide="shopping-bag"></i>
+        <span>Carrito</span>
         <span class="cart-count" id="cartCount">0</span>
       </button>
+    </nav>
 
-      <button
-        class="menu-toggle"
-        type="button"
-        aria-label="Abrir menú"
-        aria-expanded="false"
-      >
-        <i data-lucide="menu"></i>
-      </button>
-
-    </div>
-
+    <button class="menu-toggle" aria-label="Abrir menú">
+      <i data-lucide="menu"></i>
+    </button>
   </header>
 
-
-  <!-- ==================================
-       CONTENEDOR DE PANTALLAS
-  =================================== -->
-
+  <!-- INICIO / ESCENA 3D -->
   <main class="page-container">
 
-
-    <!-- ==================================
-         BLOQUE 1 — INICIO / TIENDA 3D
-    =================================== -->
-
-    <section
-      class="page-section hero-section"
-      id="inicio"
-    >
-
+    <section class="page-section hero-section" id="inicio">
       <div class="hero-content">
+        <span class="eyebrow">DONUTS · COFFEE · GOOD VIBES</span>
 
-        <span class="hero-eyebrow">
-          FRESHLY MADE · DAILY
-        </span>
+        <h1>Un pequeño<br>momento <span>dulce.</span></h1>
 
-        <h1 class="hero-title">
-          Un antojo<br>
-          <span>redondo.</span>
-        </h1>
-
-        <p class="hero-description">
-          Donas recién hechas, café y pequeños momentos
-          que merecen algo dulce.
+        <p>
+          Donas recién hechas, ingredientes deliciosos
+          y café para acompañar tus mejores momentos.
         </p>
 
+        <div class="hero-actions">
+          <a href="#productos" class="primary-button">
+            Ver nuestro menú
+            <i data-lucide="arrow-right"></i>
+          </a>
+
+          <a href="#nosotros" class="secondary-button">
+            Conócenos
+          </a>
+        </div>
       </div>
 
-
-      <!-- ESCENA 3D -->
-
-      <div class="scene-wrapper">
-
-        <div
-          id="shopScene"
-          aria-label="Vista 3D de la tienda DONAS"
-        ></div>
-
-        <div class="scene-placeholder">
-          <i data-lucide="store"></i>
-          <p>Preparando nuestra tienda...</p>
+      <div class="hero-scene-wrapper">
+        <div id="shopScene" class="shop-scene">
+          <div class="scene-placeholder">
+            <div class="placeholder-donut">🍩</div>
+            <p>Preparando algo delicioso...</p>
+          </div>
         </div>
 
         <div class="scene-info">
-          <span></span>
-          DONAS STORE · 3D EXPERIENCE
+          <span class="scene-dot"></span>
+          Nuestra tienda
         </div>
-
       </div>
 
-
-      <div class="hero-bottom">
-
-        <span>DONAS® — EST. 2026</span>
-
-        <div class="scroll-hint">
-          <i data-lucide="arrow-down"></i>
-          <span>DESLIZA PARA DESCUBRIR</span>
-        </div>
-
-        <span>MADE WITH LOVE</span>
-
-      </div>
-
+      <a href="#productos" class="scroll-indicator">
+        <span>DESCUBRE EL MENÚ</span>
+        <i data-lucide="arrow-down"></i>
+      </a>
     </section>
 
-
-
-    <!-- ==================================
-         BLOQUE 2 — PRODUCTOS
-    =================================== -->
-
-    <section
-      class="page-section products-section"
-      id="productos"
-    >
-
+    <!-- MENÚ -->
+    <section class="page-section products-section" id="productos">
       <div class="section-heading">
-
         <div>
+          <span class="eyebrow">HECHO PARA TI</span>
+          <h2>Nuestro <span>menú.</span></h2>
+          <p>Encuentra tu nuevo antojo favorito.</p>
+        </div>
 
-          <span class="section-kicker">
-            THE DONAS MENU
-          </span>
+        <span class="product-count" id="productCount">12 productos</span>
+      </div>
 
-          <h2 class="section-title">
-            Algo <span>delicioso.</span>
-          </h2>
+      <!-- Categorías -->
+      <div class="filter-list">
+        <button class="filter-button active" data-filter="all">Todo</button>
+        <button class="filter-button" data-filter="donuts">🍩 Donas</button>
+        <button class="filter-button" data-filter="combos">🎁 Combos</button>
+        <button class="filter-button" data-filter="drinks">☕ Bebidas</button>
+        <button class="filter-button" data-filter="specials">⭐ Especiales</button>
+      </div>
 
-          <p class="section-subtitle">
-            Elige tu favorito. Preparado para alegrarte el día.
-          </p>
+      <!-- Carrusel de productos -->
+      <div class="products-carousel">
+        <button class="carousel-arrow" id="productsPrev" aria-label="Productos anteriores">
+          <i data-lucide="chevron-left"></i>
+        </button>
+
+        <div class="products-track" id="productGrid">
+
+          <!-- PRODUCTO 1 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1551024601-bec78aea704b?w=600&h=600&fit=crop" alt="Dona glaseada">
+              <span class="product-tag">Bestseller</span>
+            </div>
+            <div class="product-info">
+              <h3>Classic Glazed</h3>
+              <p>La clásica, suave y glaseada.</p>
+              <div class="product-bottom">
+                <strong>$1.50</strong>
+                <button class="add-button" data-name="Classic Glazed" data-price="1.50" aria-label="Agregar Classic Glazed">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 2 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1551106652-a5bcf4b29ab6?w=600&h=600&fit=crop" alt="Dona de chocolate">
+            </div>
+            <div class="product-info">
+              <h3>Choco Dream</h3>
+              <p>Chocolate y más chocolate.</p>
+              <div class="product-bottom">
+                <strong>$1.80</strong>
+                <button class="add-button" data-name="Choco Dream" data-price="1.80" aria-label="Agregar Choco Dream">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 3 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1533910534207-90f31029a78e?w=600&h=600&fit=crop" alt="Dona de caramelo">
+            </div>
+            <div class="product-info">
+              <h3>Caramel Crunch</h3>
+              <p>Caramelo dulce y crocante.</p>
+              <div class="product-bottom">
+                <strong>$2.00</strong>
+                <button class="add-button" data-name="Caramel Crunch" data-price="2.00" aria-label="Agregar Caramel Crunch">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 4 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1501446529957-6226bd447c46?w=600&h=600&fit=crop" alt="Dona de fresa">
+            </div>
+            <div class="product-info">
+              <h3>Berry Kiss</h3>
+              <p>Glaseado de fresa irresistible.</p>
+              <div class="product-bottom">
+                <strong>$1.90</strong>
+                <button class="add-button" data-name="Berry Kiss" data-price="1.90" aria-label="Agregar Berry Kiss">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 5 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1556913396-7a3c459ef68e?w=600&h=600&fit=crop" alt="Dona con toppings">
+            </div>
+            <div class="product-info">
+              <h3>Rainbow Pop</h3>
+              <p>Colorida, divertida y deliciosa.</p>
+              <div class="product-bottom">
+                <strong>$2.10</strong>
+                <button class="add-button" data-name="Rainbow Pop" data-price="2.10" aria-label="Agregar Rainbow Pop">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 6 -->
+          <article class="product-card" data-category="donuts">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1527515637462-cff94eecc1ac?w=600&h=600&fit=crop" alt="Dona rellena">
+            </div>
+            <div class="product-info">
+              <h3>Sweet Bomb</h3>
+              <p>Rellena de crema suave.</p>
+              <div class="product-bottom">
+                <strong>$2.25</strong>
+                <button class="add-button" data-name="Sweet Bomb" data-price="2.25" aria-label="Agregar Sweet Bomb">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 7 -->
+          <article class="product-card" data-category="combos">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1517433670267-08bbd4be890f?w=600&h=600&fit=crop" alt="Caja de donas">
+              <span class="product-tag">Para compartir</span>
+            </div>
+            <div class="product-info">
+              <h3>Donas Box x6</h3>
+              <p>Seis donas para compartir.</p>
+              <div class="product-bottom">
+                <strong>$8.50</strong>
+                <button class="add-button" data-name="Donas Box x6" data-price="8.50" aria-label="Agregar Donas Box">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 8 -->
+          <article class="product-card" data-category="combos">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&h=600&fit=crop" alt="Café con dona">
+            </div>
+            <div class="product-info">
+              <h3>Sweet Combo</h3>
+              <p>Una dona y un café.</p>
+              <div class="product-bottom">
+                <strong>$4.50</strong>
+                <button class="add-button" data-name="Sweet Combo" data-price="4.50" aria-label="Agregar Sweet Combo">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 9 -->
+          <article class="product-card" data-category="combos">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1511920170033-f8396924c348?w=600&h=600&fit=crop" alt="Combo de café">
+            </div>
+            <div class="product-info">
+              <h3>Morning Pack</h3>
+              <p>Dos donas y dos cafés.</p>
+              <div class="product-bottom">
+                <strong>$7.50</strong>
+                <button class="add-button" data-name="Morning Pack" data-price="7.50" aria-label="Agregar Morning Pack">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 10 -->
+          <article class="product-card" data-category="drinks">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=600&h=600&fit=crop" alt="Café frío">
+            </div>
+            <div class="product-info">
+              <h3>Iced Coffee</h3>
+              <p>Café frío con leche.</p>
+              <div class="product-bottom">
+                <strong>$2.75</strong>
+                <button class="add-button" data-name="Iced Coffee" data-price="2.75" aria-label="Agregar Iced Coffee">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 11 -->
+          <article class="product-card" data-category="drinks">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=600&h=600&fit=crop" alt="Chocolate caliente">
+            </div>
+            <div class="product-info">
+              <h3>Hot Chocolate</h3>
+              <p>Chocolate caliente y cremoso.</p>
+              <div class="product-bottom">
+                <strong>$2.50</strong>
+                <button class="add-button" data-name="Hot Chocolate" data-price="2.50" aria-label="Agregar Hot Chocolate">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- PRODUCTO 12 -->
+          <article class="product-card" data-category="specials">
+            <div class="product-image">
+              <img src="https://images.unsplash.com/photo-1576618148400-f54bed99fcfd?w=600&h=600&fit=crop" alt="Dona especial">
+              <span class="product-tag">Edición especial</span>
+            </div>
+            <div class="product-info">
+              <h3>Donut of the Month</h3>
+              <p>Una sorpresa diferente cada mes.</p>
+              <div class="product-bottom">
+                <strong>$2.50</strong>
+                <button class="add-button" data-name="Donut of the Month" data-price="2.50" aria-label="Agregar Donut of the Month">
+                  <i data-lucide="plus"></i>
+                </button>
+              </div>
+            </div>
+          </article>
 
         </div>
 
-      </div>
-
-
-      <!-- FILTROS -->
-
-      <div class="product-filters">
-
-        <button
-          class="filter-button active"
-          type="button"
-          data-filter="all"
-        >
-          TODO
+        <button class="carousel-arrow" id="productsNext" aria-label="Productos siguientes">
+          <i data-lucide="chevron-right"></i>
         </button>
-
-        <button
-          class="filter-button"
-          type="button"
-          data-filter="donuts"
-        >
-          DONAS
-        </button>
-
-        <button
-          class="filter-button"
-          type="button"
-          data-filter="combos"
-        >
-          COMBOS
-        </button>
-
-        <button
-          class="filter-button"
-          type="button"
-          data-filter="drinks"
-        >
-          BEBIDAS
-        </button>
-
       </div>
-
-
-      <!-- FILA HORIZONTAL DE PRODUCTOS -->
-
-      <div class="products-track" id="productGrid">
-
-
-        <!-- PRODUCTO 1 -->
-
-        <article
-          class="product-card"
-          data-category="donuts"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=700&q=85"
-              alt="Dona glaseada con decoración"
-              loading="lazy"
-            >
-
-            <span class="product-tag">
-              BEST SELLER
-            </span>
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Classic Glazed
-            </h3>
-
-            <p class="product-description">
-              Dona suave con glaseado clásico.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $1.50
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Classic Glazed"
-                data-price="1.50"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- PRODUCTO 2 -->
-
-        <article
-          class="product-card"
-          data-category="donuts"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1556913396-7a3c459ef68e?auto=format&fit=crop&w=700&q=85"
-              alt="Dona de chocolate"
-              loading="lazy"
-            >
-
-            <span class="product-tag">
-              FAVORITA
-            </span>
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Choco Dream
-            </h3>
-
-            <p class="product-description">
-              Chocolate intenso y masa esponjosa.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $1.80
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Choco Dream"
-                data-price="1.80"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- PRODUCTO 3 -->
-
-        <article
-          class="product-card"
-          data-category="donuts"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=700&q=85"
-              alt="Dona rellena"
-              loading="lazy"
-            >
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Caramel Crunch
-            </h3>
-
-            <p class="product-description">
-              Caramelo dulce con un toque crocante.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $2.00
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Caramel Crunch"
-                data-price="2.00"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- PRODUCTO 4 -->
-
-        <article
-          class="product-card"
-          data-category="combos"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=700&q=85"
-              alt="Caja de donas variadas"
-              loading="lazy"
-            >
-
-            <span class="product-tag">
-              PARA COMPARTIR
-            </span>
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Donas Box x6
-            </h3>
-
-            <p class="product-description">
-              Seis donas variadas para compartir.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $8.50
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Donas Box x6"
-                data-price="8.50"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- PRODUCTO 5 -->
-
-        <article
-          class="product-card"
-          data-category="drinks"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=700&q=85"
-              alt="Café preparado"
-              loading="lazy"
-            >
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Iced Coffee
-            </h3>
-
-            <p class="product-description">
-              Café frío con leche y hielo.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $2.75
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Iced Coffee"
-                data-price="2.75"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- PRODUCTO 6 -->
-
-        <article
-          class="product-card"
-          data-category="combos"
-        >
-
-          <div class="product-image">
-
-            <img
-              src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=700&q=85"
-              alt="Postre dulce para compartir"
-              loading="lazy"
-            >
-
-            <span class="product-tag">
-              COMBO
-            </span>
-
-          </div>
-
-          <div class="product-details">
-
-            <h3 class="product-name">
-              Sweet Combo
-            </h3>
-
-            <p class="product-description">
-              Dos donas clásicas y una bebida.
-            </p>
-
-            <div class="product-bottom">
-
-              <span class="product-price">
-                $4.50
-              </span>
-
-              <button
-                class="product-add add-button"
-                type="button"
-                data-name="Sweet Combo"
-                data-price="4.50"
-              >
-                <i data-lucide="plus"></i>
-                AGREGAR
-              </button>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-      </div>
-
-
-      <!-- CONTROLES DE CARRUSEL -->
-
-      <div class="products-footer">
-
-        <span
-          class="product-count"
-          id="productCount"
-        >
-          6 productos
-        </span>
-
-        <div class="product-controls">
-
-          <button
-            class="product-control"
-            id="productsPrev"
-            type="button"
-            aria-label="Productos anteriores"
-          >
-            <i data-lucide="arrow-left"></i>
-          </button>
-
-          <button
-            class="product-control"
-            id="productsNext"
-            type="button"
-            aria-label="Productos siguientes"
-          >
-            <i data-lucide="arrow-right"></i>
-          </button>
-
-        </div>
-
-      </div>
-
     </section>
 
+    <!-- ESPECIALES -->
+    <section class="page-section specials-section" id="especiales">
+      <div class="specials-content">
+        <div>
+          <span class="eyebrow">ALGO ESPECIAL</span>
+          <h2>Más dulce.<br><span>Más divertido.</span></h2>
+          <p>
+            Siempre hay algo nuevo por probar.
+            Descubre nuestras creaciones especiales y
+            encuentra tu próxima dona favorita.
+          </p>
+          <a href="#productos" class="primary-button">
+            Explorar productos
+            <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
 
+        <div class="specials-image">
+          <img
+            src="https://images.unsplash.com/photo-1551024601-bec78aea704b?w=900&h=900&fit=crop"
+            alt="Donas especiales">
+        </div>
+      </div>
+    </section>
 
-    <!-- ==================================
-         BLOQUE 3 — CONTACTO
-    =================================== -->
-
-    <section
-      class="page-section contact-section"
-      id="contacto"
-    >
-
-      <div class="contact-heading">
-
-        <span class="section-kicker">
-          COME SAY HELLO
-        </span>
-
-        <h2 class="section-title">
-          Nos vemos <span>pronto.</span>
-        </h2>
-
+    <!-- NOSOTROS -->
+    <section class="page-section about-section" id="nosotros">
+      <div class="about-image">
+        <img
+          src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=1000&h=900&fit=crop"
+          alt="Donas recién preparadas">
       </div>
 
+      <div class="about-content">
+        <span class="eyebrow">UN POCO SOBRE NOSOTROS</span>
+        <h2>Pequeñas cosas.<br><span>Grandes sonrisas.</span></h2>
+        <p>
+          Creemos que los mejores momentos pueden empezar
+          con algo tan sencillo como una dona recién hecha
+          y una buena taza de café.
+        </p>
+        <p>
+          Preparamos cada pedido con cariño para convertir
+          cualquier día en una ocasión especial.
+        </p>
+
+        <a href="#contacto" class="secondary-button">
+          Encuéntranos
+          <i data-lucide="arrow-right"></i>
+        </a>
+      </div>
+    </section>
+
+    <!-- CONTACTO -->
+    <section class="page-section contact-section" id="contacto">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">ESTAMOS CERCA</span>
+          <h2>¡Hablemos <span>dulce!</span></h2>
+          <p>Haz tu pedido o síguenos en nuestras redes.</p>
+        </div>
+      </div>
 
       <div class="contact-layout">
+        <div class="contact-socials">
+          <a href="https://wa.me/593999999999" target="_blank" rel="noopener">
+            <span class="social-icon"><i data-lucide="message-circle"></i></span>
+            <span>
+              <strong>WhatsApp</strong>
+              <small>Haz tu pedido</small>
+            </span>
+            <i data-lucide="arrow-up-right"></i>
+          </a>
 
+          <a href="https://facebook.com/" target="_blank" rel="noopener">
+            <span class="social-icon"><i data-lucide="facebook"></i></span>
+            <span>
+              <strong>Facebook</strong>
+              <small>Entérate de novedades</small>
+            </span>
+            <i data-lucide="arrow-up-right"></i>
+          </a>
 
-        <!-- INFORMACIÓN Y REDES -->
+          <a href="https://instagram.com/" target="_blank" rel="noopener">
+            <span class="social-icon"><i data-lucide="instagram"></i></span>
+            <span>
+              <strong>Instagram</strong>
+              <small>Mira nuestras donas</small>
+            </span>
+            <i data-lucide="arrow-up-right"></i>
+          </a>
 
-        <div class="contact-copy">
-
-          <h3>
-            Una dona siempre es una <span>buena idea.</span>
-          </h3>
-
-          <p>
-            Síguenos, escríbenos o ven a visitarnos.
-            Siempre hay algo recién preparado esperándote.
-          </p>
-
-
-          <div class="social-links">
-
-
-            <!-- WHATSAPP -->
-
-            <a
-              class="social-link"
-              href="https://wa.me/593999999999"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <i data-lucide="message-circle"></i>
-              <span>WhatsApp</span>
-              <i data-lucide="external-link" class="external-icon"></i>
-            </a>
-
-
-            <!-- INSTAGRAM -->
-
-            <a
-              class="social-link"
-              href="https://www.instagram.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <i data-lucide="instagram"></i>
-              <span>Instagram</span>
-              <i data-lucide="external-link" class="external-icon"></i>
-            </a>
-
-
-            <!-- FACEBOOK -->
-
-            <a
-              class="social-link"
-              href="https://www.facebook.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <i data-lucide="facebook"></i>
-              <span>Facebook</span>
-              <i data-lucide="external-link" class="external-icon"></i>
-            </a>
-
-
-            <!-- TIKTOK -->
-
-            <a
-              class="social-link"
-              href="https://www.tiktok.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <i data-lucide="music-2"></i>
-              <span>TikTok</span>
-              <i data-lucide="external-link" class="external-icon"></i>
-            </a>
-
-
-          </div>
-
+          <a href="https://tiktok.com/" target="_blank" rel="noopener">
+            <span class="social-icon"><i data-lucide="music-2"></i></span>
+            <span>
+              <strong>TikTok</strong>
+              <small>Un poquito de diversión</small>
+            </span>
+            <i data-lucide="arrow-up-right"></i>
+          </a>
         </div>
-
-
-        <!-- MAPA -->
 
         <div class="map-container">
-
           <iframe
-            title="Ubicación temporal de DONAS"
-            src="https://maps.google.com/maps?q=Parque%20Calderon%2C%20Cuenca%2C%20Ecuador&t=&z=15&ie=UTF8&iwloc=&output=embed"
+            title="Ubicación de DONAS"
+            src="https://www.google.com/maps?q=Parque+Calderon+Cuenca+Ecuador&output=embed"
             loading="lazy"
             referrerpolicy="no-referrer-when-downgrade"
-            allowfullscreen
-          ></iframe>
-
-          <div class="map-label">
-            <i data-lucide="map-pin"></i>
-            CUENCA · UBICACIÓN DE EJEMPLO
-          </div>
-
+            allowfullscreen>
+          </iframe>
         </div>
-
-
       </div>
 
+      <footer class="site-footer">
+        <a href="#inicio" class="logo">
+          <span class="logo-icon">🍩</span>
+          <span>DONAS<span class="logo-dot">.</span></span>
+        </a>
 
-      <!-- FOOTER -->
-
-      <footer class="contact-footer">
-
-        <span>© 2026 DONAS®</span>
-
-        <span>MADE FOR SWEET MOMENTS.</span>
-
+        <p>Hecho con amor y un poquito de azúcar.</p>
+        <span>© 2026 DONAS. Todos los derechos reservados.</span>
       </footer>
-
     </section>
-
 
   </main>
 
+  <!-- CARRITO -->
+  <div class="cart-backdrop" id="cartBackdrop"></div>
 
-
-  <!-- ==================================
-       CARRITO LATERAL
-  =================================== -->
-
-  <div
-    class="cart-backdrop"
-    id="cartBackdrop"
-  ></div>
-
-
-  <aside
-    class="cart-drawer"
-    id="cartDrawer"
-    aria-label="Carrito de compras"
-    aria-hidden="true"
-  >
-
+  <aside class="cart-drawer" id="cartDrawer">
     <div class="cart-header">
+      <div>
+        <span class="eyebrow">TU PEDIDO</span>
+        <h2>Mi carrito</h2>
+      </div>
 
-      <h2>
-        Tu carrito<span>.</span>
-      </h2>
-
-      <button
-        class="close-cart"
-        id="closeCart"
-        type="button"
-        aria-label="Cerrar carrito"
-      >
+      <button id="closeCart" class="close-cart" aria-label="Cerrar carrito">
         <i data-lucide="x"></i>
       </button>
-
     </div>
 
-
-    <!-- PRODUCTOS DEL CARRITO -->
-
-    <div
-      class="cart-items"
-      id="cartItems"
-    >
-
+    <div class="cart-items" id="cartItems">
       <div class="cart-empty">
-
-        <i data-lucide="shopping-bag"></i>
-
-        <p>Tu bolsa está vacía.</p>
-
-        <p>¡Elige algo delicioso!</p>
-
+        <span>🍩</span>
+        <p>Tu carrito está vacío.</p>
+        <small>¡Agrega algo delicioso!</small>
       </div>
-
     </div>
-
-
-    <!-- TOTAL Y CHECKOUT -->
 
     <div class="cart-footer">
-
       <div class="cart-total">
-
         <span>Total</span>
-
-        <strong id="cartTotal">
-          $0.00
-        </strong>
-
+        <strong id="cartTotal">$0.00</strong>
       </div>
 
-      <button
-        class="checkout-button"
-        id="checkout"
-        type="button"
-        disabled
-      >
-        CONTINUAR CON EL PEDIDO
+      <button class="checkout-button" id="checkout">
+        Pedir por WhatsApp
+        <i data-lucide="arrow-right"></i>
       </button>
-
     </div>
-
   </aside>
 
+  <!-- NOTIFICACIONES -->
+  <div class="toast" id="toast"></div>
 
+  <!-- ICONOS -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
-  <!-- ==================================
-       TOAST / NOTIFICACIONES
-  =================================== -->
-
-  <div
-    class="toast"
-    id="toast"
-    role="status"
-    aria-live="polite"
-  ></div>
-
-
-
-  <!-- ==================================
-       ICONOS LUCIDE
-  =================================== -->
-
-  <script
-    src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"
-    defer
-  ></script>
-
-
-  <!-- ==================================
-       JAVASCRIPT PRINCIPAL
-  =================================== -->
-
-  <script
-    type="module"
-    src="./app.js"
-  ></script>
-
+  <!-- LÓGICA -->
+  <script type="module" src="./app.js"></script>
 
 </body>
 </html>
