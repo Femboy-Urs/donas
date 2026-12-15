@@ -1,613 +1,773 @@
 
 /* =========================================
-   DONAS® — INTERACTIVE EXPERIENCE
-   Three.js / Navigation / Shopping cart
+   DONAS® — APP.JS
+   Navegación / Productos / Carrito / 3D
 ========================================= */
 
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /* =========================================
-   1. INTRO ANIMATION
+   01. UTILIDADES
 ========================================= */
 
-const intro = document.getElementById("intro");
+const $ = (selector, parent = document) =>
+  parent.querySelector(selector);
 
-window.addEventListener("load", () => {
-  setTimeout(() => {
-    intro?.classList.add("hidden");
-  }, 2200);
+const $$ = (selector, parent = document) =>
+  [...parent.querySelectorAll(selector)];
+
+function refreshIcons() {
+  if (window.lucide) {
+    window.lucide.createIcons();
+  }
+}
+
+
+/* =========================================
+   02. NAVEGACIÓN Y SCROLL
+========================================= */
+
+const pageContainer = $('.page-container');
+const sections = $$('.page-section');
+const navLinks = $$('.main-nav a');
+
+function setActiveNavigation(sectionId) {
+  navLinks.forEach(link => {
+    const target = link.getAttribute('href');
+
+    link.classList.toggle(
+      'active',
+      target === `#${sectionId}`
+    );
+  });
+}
+
+// Detectar la sección visible.
+if (pageContainer && sections.length) {
+  const sectionObserver = new IntersectionObserver(
+    entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          setActiveNavigation(entry.target.id);
+        }
+      });
+    },
+    {
+      root: pageContainer,
+      threshold: 0.55
+    }
+  );
+
+  sections.forEach(section => {
+    sectionObserver.observe(section);
+  });
+}
+
+// Cerrar menú móvil al navegar.
+const menuToggle = $('.menu-toggle');
+const mainNav = $('.main-nav');
+
+if (menuToggle && mainNav) {
+  menuToggle.addEventListener('click', () => {
+    const isOpen = mainNav.classList.toggle('open');
+
+    menuToggle.setAttribute(
+      'aria-expanded',
+      String(isOpen)
+    );
+
+    refreshIcons();
+  });
+
+  navLinks.forEach(link => {
+    link.addEventListener('click', () => {
+      mainNav.classList.remove('open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+      refreshIcons();
+    });
+  });
+}
+
+
+/* =========================================
+   03. NOTIFICACIONES
+========================================= */
+
+const toast = $('#toast');
+let toastTimeout;
+
+function showToast(message) {
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.classList.add('show');
+
+  clearTimeout(toastTimeout);
+
+  toastTimeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2400);
+}
+
+
+/* =========================================
+   04. FILTROS DE PRODUCTOS
+========================================= */
+
+const filterButtons = $$('.filter-button');
+const productCards = $$('.product-card');
+const productCount = $('#productCount');
+
+function filterProducts(category = 'all') {
+  let visibleCount = 0;
+
+  productCards.forEach(card => {
+    const cardCategory = card.dataset.category;
+
+    const visible =
+      category === 'all' ||
+      cardCategory === category;
+
+    card.hidden = !visible;
+
+    if (visible) visibleCount++;
+  });
+
+  if (productCount) {
+    productCount.textContent =
+      `${visibleCount} productos`;
+  }
+
+  // Volver al inicio de la fila.
+  const track = $('#productGrid');
+
+  if (track) {
+    track.scrollTo({
+      left: 0,
+      behavior: 'smooth'
+    });
+  }
+}
+
+filterButtons.forEach(button => {
+  button.addEventListener('click', () => {
+    filterButtons.forEach(item => {
+      item.classList.remove('active');
+    });
+
+    button.classList.add('active');
+
+    filterProducts(button.dataset.filter || 'all');
+  });
+});
+
+// Estado inicial.
+filterProducts('all');
+
+
+/* =========================================
+   05. DESPLAZAMIENTO HORIZONTAL
+========================================= */
+
+const productsTrack = $('#productGrid');
+const productsPrev = $('#productsPrev');
+const productsNext = $('#productsNext');
+
+function scrollProducts(direction) {
+  if (!productsTrack) return;
+
+  const card = $('.product-card:not([hidden])', productsTrack);
+
+  const amount = card
+    ? card.getBoundingClientRect().width + 18
+    : 280;
+
+  productsTrack.scrollBy({
+    left: amount * direction,
+    behavior: 'smooth'
+  });
+}
+
+productsPrev?.addEventListener('click', () => {
+  scrollProducts(-1);
+});
+
+productsNext?.addEventListener('click', () => {
+  scrollProducts(1);
 });
 
 
 /* =========================================
-   2. 3D DONUT SHOP
+   06. CARRITO
 ========================================= */
 
-// Modelo externo de una tiendita de donas.
-// No construimos el edificio: cargamos un modelo GLB.
+const cartDrawer = $('#cartDrawer');
+const cartBackdrop = $('#cartBackdrop');
+const bagButton = $('#bagButton');
+const closeCartButton = $('#closeCart');
 
-const MODEL_PATH = "./assets/donut-shop.glb";
+const cartItemsContainer = $('#cartItems');
+const cartCount = $('#cartCount');
+const cartTotal = $('#cartTotal');
+const checkoutButton = $('#checkout');
 
-const shopContainer = document.getElementById("shopScene");
+let cart = [];
 
-let scene;
-let camera;
-let renderer;
-let shopModel;
-let animationFrame;
-let mouseX = 0;
-let mouseY = 0;
+function openCart() {
+  cartDrawer?.classList.add('active');
+  cartBackdrop?.classList.add('active');
 
-function initShop() {
-  if (!shopContainer) return;
+  document.body.style.overflow = 'hidden';
 
-  scene = new THREE.Scene();
+  cartDrawer?.setAttribute('aria-hidden', 'false');
 
-  scene.background = new THREE.Color("#11100e");
+  refreshIcons();
+}
 
-  // Cámara elevada: perspectiva isométrica.
-  camera = new THREE.PerspectiveCamera(
-    32,
-    shopContainer.clientWidth / shopContainer.clientHeight,
-    0.1,
-    1000
+function closeCart() {
+  cartDrawer?.classList.remove('active');
+  cartBackdrop?.classList.remove('active');
+
+  document.body.style.overflow = '';
+
+  cartDrawer?.setAttribute('aria-hidden', 'true');
+}
+
+bagButton?.addEventListener('click', openCart);
+closeCartButton?.addEventListener('click', closeCart);
+cartBackdrop?.addEventListener('click', closeCart);
+
+// Cerrar con Escape.
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    closeCart();
+
+    mainNav?.classList.remove('open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  }
+});
+
+
+/* =========================================
+   07. AÑADIR PRODUCTOS
+========================================= */
+
+function addToCart(name, price) {
+  const existingProduct = cart.find(
+    item => item.name === name
   );
 
-  camera.position.set(7, 6, 8);
-  camera.lookAt(0, 0.7, 0);
+  if (existingProduct) {
+    existingProduct.quantity++;
+  } else {
+    cart.push({
+      name,
+      price,
+      quantity: 1
+    });
+  }
 
-  // Renderizador.
-  renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false
+  renderCart();
+
+  showToast(`${name} agregado al carrito`);
+}
+
+// Botones de productos.
+$$('.add-button, .product-add').forEach(button => {
+  button.addEventListener('click', () => {
+    const name = button.dataset.name;
+    const price = Number(button.dataset.price);
+
+    if (!name || !Number.isFinite(price) || price < 0) {
+      showToast('No se pudo agregar este producto');
+      return;
+    }
+
+    addToCart(name, price);
+  });
+});
+
+
+/* =========================================
+   08. ELIMINAR PRODUCTOS
+========================================= */
+
+function removeFromCart(name) {
+  cart = cart.filter(item => item.name !== name);
+  renderCart();
+}
+
+
+/* =========================================
+   09. ACTUALIZAR CARRITO
+========================================= */
+
+function formatPrice(value) {
+  return `$${value.toFixed(2)}`;
+}
+
+function renderCart() {
+  if (!cartItemsContainer) return;
+
+  const totalQuantity = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const totalPrice = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
+  if (cartCount) {
+    cartCount.textContent = totalQuantity;
+  }
+
+  if (cartTotal) {
+    cartTotal.textContent = formatPrice(totalPrice);
+  }
+
+  if (checkoutButton) {
+    checkoutButton.disabled = cart.length === 0;
+  }
+
+  if (cart.length === 0) {
+    cartItemsContainer.innerHTML = `
+      <div class="cart-empty">
+        <i data-lucide="shopping-bag"></i>
+        <p>Tu bolsa está vacía.</p>
+        <p>¡Elige algo delicioso!</p>
+      </div>
+    `;
+
+    refreshIcons();
+    return;
+  }
+
+  cartItemsContainer.innerHTML = cart.map(item => `
+    <div class="cart-item">
+      <div class="cart-item-info">
+        <span class="cart-item-name">
+          ${escapeHTML(item.name)}
+        </span>
+
+        <span class="cart-item-price">
+          ${formatPrice(item.price * item.quantity)}
+        </span>
+      </div>
+
+      <div class="cart-item-actions">
+        <span class="cart-item-quantity">
+          x${item.quantity}
+        </span>
+
+        <button
+          class="remove-item"
+          type="button"
+          data-remove="${escapeHTML(item.name)}"
+          aria-label="Eliminar ${escapeHTML(item.name)}"
+        >
+          <i data-lucide="trash-2"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  $$('.remove-item', cartItemsContainer).forEach(button => {
+    button.addEventListener('click', () => {
+      removeFromCart(button.dataset.remove);
+    });
   });
 
-  renderer.setSize(
-    shopContainer.clientWidth,
-    shopContainer.clientHeight
+  refreshIcons();
+}
+
+// Evitar insertar nombres directamente como HTML.
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  })[char]);
+}
+
+// Estado inicial.
+renderCart();
+
+
+/* =========================================
+   10. CHECKOUT DEMO
+========================================= */
+
+checkoutButton?.addEventListener('click', () => {
+  if (!cart.length) return;
+
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
   );
 
-  renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 2)
-  );
+  const orderSummary = cart
+    .map(item =>
+      `${item.quantity}x ${item.name}`
+    )
+    .join('\n');
 
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const message = [
+    '¡Hola! Quiero hacer este pedido:',
+    '',
+    orderSummary,
+    '',
+    `Total: ${formatPrice(total)}`
+  ].join('\n');
 
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Cambia este número por el WhatsApp real de la tienda.
+  const whatsappNumber = '593999999999';
 
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  const whatsappURL =
+    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
-  shopContainer.appendChild(renderer.domElement);
+  window.open(whatsappURL, '_blank', 'noopener,noreferrer');
 
-  // Iluminación ambiente.
-  const ambientLight = new THREE.AmbientLight(
-    0xffffff,
-    2
-  );
+  showToast('Preparando tu pedido...');
+});
 
-  scene.add(ambientLight);
 
-  // Luz principal cálida.
-  const mainLight = new THREE.DirectionalLight(
-    0xffd5aa,
-    3
-  );
+/* =========================================
+   11. ESCENA 3D - CARGA DIFERIDA
+========================================= */
 
-  mainLight.position.set(5, 10, 5);
-  mainLight.castShadow = true;
+const sceneElement = $('#shopScene');
+const scenePlaceholder = $('.scene-placeholder');
 
-  scene.add(mainLight);
+let renderer = null;
+let animationFrame = null;
+let sceneIsVisible = false;
+let sceneInitialized = false;
 
-  // Luz lateral suave.
-  const sideLight = new THREE.PointLight(
-    0xc77d48,
-    25,
-    30
-  );
+let sceneCamera = null;
+let shopScene = null;
+let shopModel = null;
 
-  sideLight.position.set(-5, 4, -3);
-  scene.add(sideLight);
+let pointerX = 0;
+let pointerY = 0;
 
-  // Suelo ambiental, no es parte del modelo.
-  const floorGeometry = new THREE.PlaneGeometry(
-    200,
-    200
-  );
+const MODEL_PATH = './assets/donut-shop.glb';
 
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    color: "#171512",
-    roughness: 1
-  });
+function updatePlaceholder(message) {
+  if (!scenePlaceholder) return;
 
-  const floor = new THREE.Mesh(
-    floorGeometry,
-    floorMaterial
-  );
+  scenePlaceholder.innerHTML = `
+    <i data-lucide="store"></i>
+    <p>${escapeHTML(message)}</p>
+  `;
 
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.05;
-  floor.receiveShadow = true;
+  refreshIcons();
+}
 
-  scene.add(floor);
+async function initialize3D() {
+  if (sceneInitialized || !sceneElement) return;
 
-  // Cargador de modelos GLB.
-  const loader = new GLTFLoader();
+  sceneInitialized = true;
 
-  loader.load(
-    MODEL_PATH,
+  try {
+    updatePlaceholder('Preparando la tienda...');
 
-    (gltf) => {
-      shopModel = gltf.scene;
+    // Importación dinámica: Three.js no se carga al abrir la web.
+    const THREE = await import('three');
 
-      // Activar sombras en el modelo.
-      shopModel.traverse((object) => {
-        if (object.isMesh) {
-          object.castShadow = true;
-          object.receiveShadow = true;
+    const { GLTFLoader } = await import(
+      'three/addons/loaders/GLTFLoader.js'
+    );
+
+    if (!sceneElement.isConnected) return;
+
+    shopScene = new THREE.Scene();
+    shopScene.background = null;
+
+    // Cámara ortográfica para una perspectiva isométrica.
+    const aspect =
+      sceneElement.clientWidth /
+      Math.max(sceneElement.clientHeight, 1);
+
+    sceneCamera = new THREE.OrthographicCamera(
+      -5 * aspect,
+      5 * aspect,
+      5,
+      -5,
+      0.1,
+      1000
+    );
+
+    sceneCamera.position.set(8, 9, 8);
+    sceneCamera.lookAt(0, 0, 0);
+
+    // Luces.
+    const ambientLight = new THREE.AmbientLight(
+      0xffffff,
+      2
+    );
+
+    shopScene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight(
+      0xffdfbd,
+      2.5
+    );
+
+    mainLight.position.set(7, 12, 8);
+    shopScene.add(mainLight);
+
+    const fillLight = new THREE.DirectionalLight(
+      0xffffff,
+      0.8
+    );
+
+    fillLight.position.set(-7, 5, -5);
+    shopScene.add(fillLight);
+
+    // Renderizador optimizado.
+    renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: false,
+      powerPreference: 'low-power'
+    });
+
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, 1.5)
+    );
+
+    renderer.setSize(
+      sceneElement.clientWidth,
+      sceneElement.clientHeight
+    );
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    sceneElement.appendChild(renderer.domElement);
+
+    // Cargar modelo externo local.
+    const loader = new GLTFLoader();
+
+    loader.load(
+      MODEL_PATH,
+
+      gltf => {
+        shopModel = gltf.scene;
+
+        // Centrar modelo automáticamente.
+        const box = new THREE.Box3().setFromObject(shopModel);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+
+        shopModel.position.sub(center);
+
+        // Ajustar escala visual a la cámara.
+        const maxDimension = Math.max(
+          size.x,
+          size.y,
+          size.z
+        );
+
+        const targetSize = 7;
+
+        if (maxDimension > 0) {
+          const scale = targetSize / maxDimension;
+          shopModel.scale.setScalar(scale);
+        }
+
+        // Calcular centro de nuevo después de escalar.
+        shopModel.position.y -= size.y * 0.05;
+
+        shopScene.add(shopModel);
+
+        // Mejorar materiales.
+        shopModel.traverse(object => {
+          if (!object.isMesh) return;
+
+          object.castShadow = false;
+          object.receiveShadow = false;
 
           if (object.material) {
             object.material.needsUpdate = true;
           }
+        });
+
+        if (scenePlaceholder) {
+          scenePlaceholder.style.display = 'none';
         }
-      });
 
-      // Centrar automáticamente el modelo.
-      const box = new THREE.Box3().setFromObject(shopModel);
+        resize3D();
+        start3DAnimation();
+      },
 
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
+      undefined,
 
-      shopModel.position.x -= center.x;
-      shopModel.position.z -= center.z;
-      shopModel.position.y -= box.min.y;
+      error => {
+        console.warn('No se pudo cargar el modelo 3D:', error);
 
-      // Ajustar tamaño sin deformar.
-      const maxDimension = Math.max(
-        size.x,
-        size.y,
-        size.z
-      );
-
-      const targetSize = 5.5;
-      const scale = targetSize / maxDimension;
-
-      shopModel.scale.setScalar(scale);
-
-      scene.add(shopModel);
-
-      // Encuadrar la tienda.
-      const scaledHeight = size.y * scale;
-
-      camera.position.set(
-        7,
-        scaledHeight * 1.25 + 3,
-        8
-      );
-
-      camera.lookAt(
-        0,
-        scaledHeight * 0.42,
-        0
-      );
-
-      // Quitar indicador de carga.
-      const loading = shopContainer.querySelector(
-        ".scene-loading"
-      );
-
-      if (loading) {
-        loading.style.display = "none";
+        updatePlaceholder(
+          'No se encontró el modelo. Revisa assets/donut-shop.glb'
+        );
       }
+    );
 
-      console.log("DONAS® — 3D Shop loaded");
-    },
-
-    undefined,
-
-    (error) => {
-      console.error(
-        "No se pudo cargar el modelo 3D:",
-        error
-      );
-
-      const loading = shopContainer.querySelector(
-        ".scene-loading"
-      );
-
-      if (loading) {
-        loading.innerHTML = `
-          <span></span>
-          NO SE PUDO CARGAR EL MODELO 3D
-          <br>
-          <small>
-            Revisa assets/donut-shop.glb
-          </small>
-        `;
-      }
-    }
-  );
-
-  // Animación continua.
-  const clock = new THREE.Clock();
-
-  function animate() {
-    animationFrame = requestAnimationFrame(animate);
-
-    const elapsed = clock.getElapsedTime();
-
-    if (shopModel) {
-      // Movimiento ambiental muy sutil.
-      shopModel.position.y =
-        Math.sin(elapsed * 0.8) * 0.025;
+    // Redimensionar canvas cuando cambie el contenedor.
+    if ('ResizeObserver' in window) {
+      const resizeObserver = new ResizeObserver(resize3D);
+      resizeObserver.observe(sceneElement);
+    } else {
+      window.addEventListener('resize', resize3D);
     }
 
-    // Movimiento de cámara con mouse.
-    if (camera) {
-      camera.position.x +=
-        (7 + mouseX * 0.45 - camera.position.x) * 0.025;
+  } catch (error) {
+    console.error('Error inicializando Three.js:', error);
 
-      camera.position.z +=
-        (8 + mouseY * 0.25 - camera.position.z) * 0.025;
-    }
-
-    renderer.render(scene, camera);
+    updatePlaceholder(
+      'No se pudo iniciar la escena 3D'
+    );
   }
-
-  animate();
-
-  // Interacción con mouse.
-  shopContainer.addEventListener("pointermove", (event) => {
-    const rect = shopContainer.getBoundingClientRect();
-
-    mouseX =
-      ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-
-    mouseY =
-      ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-  });
-
-  shopContainer.addEventListener("pointerleave", () => {
-    mouseX = 0;
-    mouseY = 0;
-  });
-
-  // Responsive.
-  window.addEventListener("resize", resizeShop);
 }
 
-function resizeShop() {
-  if (!renderer || !camera || !shopContainer) return;
 
-  const width = shopContainer.clientWidth;
-  const height = shopContainer.clientHeight;
+/* =========================================
+   12. AJUSTAR CÁMARA
+========================================= */
 
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
+function resize3D() {
+  if (!renderer || !sceneCamera || !sceneElement) return;
+
+  const width = sceneElement.clientWidth;
+  const height = sceneElement.clientHeight;
+
+  if (!width || !height) return;
+
+  const aspect = width / height;
+  const viewSize = 5;
+
+  sceneCamera.left = -viewSize * aspect;
+  sceneCamera.right = viewSize * aspect;
+  sceneCamera.top = viewSize;
+  sceneCamera.bottom = -viewSize;
+
+  sceneCamera.updateProjectionMatrix();
 
   renderer.setSize(width, height);
 }
 
-// Inicializar escena.
-initShop();
+
+/* =========================================
+   13. MOVIMIENTO DE CÁMARA
+========================================= */
+
+sceneElement?.addEventListener('pointermove', event => {
+  const rect = sceneElement.getBoundingClientRect();
+
+  pointerX =
+    ((event.clientX - rect.left) / rect.width - 0.5) * 0.5;
+
+  pointerY =
+    ((event.clientY - rect.top) / rect.height - 0.5) * 0.3;
+});
+
+sceneElement?.addEventListener('pointerleave', () => {
+  pointerX = 0;
+  pointerY = 0;
+});
 
 
 /* =========================================
-   3. MOBILE NAVIGATION
+   14. ANIMACIÓN 3D
 ========================================= */
 
-const mobileMenu = document.getElementById("mobileMenu");
-const mainNav = document.querySelector(".main-nav");
+function start3DAnimation() {
+  if (!renderer || !shopScene || !sceneCamera) return;
+  if (!sceneIsVisible) return;
+  if (animationFrame) return;
 
-mobileMenu?.addEventListener("click", () => {
-  mainNav?.classList.toggle("open");
-
-  const isOpen = mainNav?.classList.contains("open");
-
-  mobileMenu.textContent = isOpen ? "✕" : "☰";
-});
-
-// Cerrar menú al seleccionar una sección.
-document.querySelectorAll(".main-nav a").forEach((link) => {
-  link.addEventListener("click", () => {
-    mainNav?.classList.remove("open");
-
-    if (mobileMenu) {
-      mobileMenu.textContent = "☰";
+  function animate() {
+    if (!sceneIsVisible) {
+      animationFrame = null;
+      return;
     }
-  });
-});
 
+    animationFrame = requestAnimationFrame(animate);
 
-/* =========================================
-   4. PRODUCT FILTERS
-========================================= */
-
-const filterButtons = document.querySelectorAll(".filter");
-const productCards = document.querySelectorAll(".product-card");
-
-filterButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-
-    // Estado visual de filtros.
-    filterButtons.forEach((item) => {
-      item.classList.remove("active");
-    });
-
-    button.classList.add("active");
-
-    const selectedCategory = button.dataset.filter;
-
-    // Mostrar productos correspondientes.
-    productCards.forEach((card) => {
-      const category = card.dataset.category;
-
-      const shouldShow =
-        selectedCategory === "all" ||
-        selectedCategory === category;
-
-      card.classList.toggle("hidden", !shouldShow);
-    });
-
-  });
-});
-
-
-/* =========================================
-   5. SHOPPING CART
-========================================= */
-
-const cart = [];
-
-const cartButton = document.getElementById("bagButton");
-const cartDrawer = document.getElementById("cartDrawer");
-const closeCart = document.getElementById("closeCart");
-const cartBackdrop = document.getElementById("cartBackdrop");
-
-const cartItems = document.getElementById("cartItems");
-const cartCount = document.getElementById("cartCount");
-const cartTotal = document.getElementById("cartTotal");
-
-
-// Abrir carrito.
-function openCart() {
-  cartDrawer?.classList.add("open");
-  cartBackdrop?.classList.add("open");
-
-  cartDrawer?.setAttribute("aria-hidden", "false");
-
-  document.body.style.overflow = "hidden";
-}
-
-// Cerrar carrito.
-function hideCart() {
-  cartDrawer?.classList.remove("open");
-  cartBackdrop?.classList.remove("open");
-
-  cartDrawer?.setAttribute("aria-hidden", "true");
-
-  document.body.style.overflow = "";
-}
-
-cartButton?.addEventListener("click", openCart);
-closeCart?.addEventListener("click", hideCart);
-cartBackdrop?.addEventListener("click", hideCart);
-
-
-// Añadir productos.
-document.querySelectorAll(".add-button").forEach((button) => {
-
-  button.addEventListener("click", () => {
-
-    const name = button.dataset.name;
-    const price = Number(button.dataset.price);
-
-    if (!name || !Number.isFinite(price)) return;
-
-    cart.push({
-      name,
-      price
-    });
-
-    updateCart();
-
-    // Pequeña animación visual.
-    button.textContent = "✓";
-
-    setTimeout(() => {
-      button.textContent = "+";
-    }, 650);
-
-  });
-
-});
-
-
-// Eliminar producto por posición.
-function removeFromCart(index) {
-  cart.splice(index, 1);
-  updateCart();
-}
-
-
-// Actualizar carrito.
-function updateCart() {
-
-  const total = cart.reduce(
-    (sum, item) => sum + item.price,
-    0
-  );
-
-  // Cantidad de productos.
-  if (cartCount) {
-    cartCount.textContent = cart.length;
-  }
-
-  // Precio total.
-  if (cartTotal) {
-    cartTotal.textContent = `$${total.toFixed(2)}`;
-  }
-
-  // Carrito vacío.
-  if (!cartItems) return;
-
-  if (cart.length === 0) {
-
-    cartItems.innerHTML = `
-      <p class="empty-cart">
-        Todavía no hay antojos por aquí.
-      </p>
-    `;
-
-    return;
-  }
-
-  // Renderizar productos.
-  cartItems.innerHTML = cart.map((item, index) => {
-
-    return `
-      <div class="cart-item">
-
-        <div>
-          <h4>${escapeHTML(item.name)}</h4>
-          <p>$${item.price.toFixed(2)}</p>
-        </div>
-
-        <button
-          class="remove-item"
-          data-index="${index}"
-          aria-label="Eliminar ${escapeHTML(item.name)}"
-        >
-          ×
-        </button>
-
-      </div>
-    `;
-
-  }).join("");
-
-  // Eventos para eliminar.
-  cartItems.querySelectorAll(".remove-item").forEach((button) => {
-
-    button.addEventListener("click", () => {
-      removeFromCart(Number(button.dataset.index));
-    });
-
-  });
-
-}
-
-
-// Evitar insertar nombres como HTML.
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, (char) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    };
-
-    return entities[char];
-  });
-}
-
-
-/* =========================================
-   6. CHECKOUT
-========================================= */
-
-const checkoutButton = document.getElementById("checkout");
-
-checkoutButton?.addEventListener("click", () => {
-
-  if (cart.length === 0) {
-
-    alert("Tu bolsa está vacía. ¡Agrega algo rico!");
-
-    return;
-  }
-
-  const summary = cart.map((item) => {
-    return `• ${item.name} — $${item.price.toFixed(2)}`;
-  }).join("\n");
-
-  const total = cart.reduce(
-    (sum, item) => sum + item.price,
-    0
-  );
-
-  alert(
-    `¡Gracias por elegir DONAS®!\n\n` +
-    `${summary}\n\n` +
-    `TOTAL: $${total.toFixed(2)}\n\n` +
-    `Este es un carrito demostrativo.`
-  );
-
-});
-
-
-/* =========================================
-   7. KEYBOARD INTERACTIONS
-========================================= */
-
-document.addEventListener("keydown", (event) => {
-
-  // Escape cierra carrito.
-  if (event.key === "Escape") {
-    hideCart();
-
-    mainNav?.classList.remove("open");
-
-    if (mobileMenu) {
-      mobileMenu.textContent = "☰";
+    if (shopModel) {
+      // Movimiento muy sutil, sin marear.
+      shopModel.rotation.y +=
+        (pointerX * 0.10 - shopModel.rotation.y) * 0.025;
     }
+
+    if (sceneCamera) {
+      sceneCamera.position.x +=
+        (8 + pointerX * 2 - sceneCamera.position.x) * 0.025;
+
+      sceneCamera.position.y +=
+        (9 - pointerY * 1.5 - sceneCamera.position.y) * 0.025;
+
+      sceneCamera.lookAt(0, 0, 0);
+    }
+
+    renderer.render(shopScene, sceneCamera);
   }
 
-});
+  animate();
+}
+
+function stop3DAnimation() {
+  if (animationFrame) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+}
 
 
 /* =========================================
-   8. SMOOTH NAVIGATION
+   15. ACTIVAR 3D SOLO CUANDO SEA NECESARIO
 ========================================= */
 
-document.querySelectorAll('a[href^="#"]').forEach((link) => {
+if (sceneElement) {
+  const sceneObserver = new IntersectionObserver(
+    entries => {
+      entries.forEach(entry => {
+        sceneIsVisible = entry.isIntersecting;
 
-  link.addEventListener("click", (event) => {
+        if (sceneIsVisible) {
+          if (!sceneInitialized) {
+            initialize3D();
+          } else {
+            start3DAnimation();
+          }
+        } else {
+          stop3DAnimation();
+        }
+      });
+    },
+    {
+      root: pageContainer || null,
+      rootMargin: '100px',
+      threshold: 0.05
+    }
+  );
 
-    const targetId = link.getAttribute("href");
-
-    if (!targetId || targetId === "#") return;
-
-    const target = document.querySelector(targetId);
-
-    if (!target) return;
-
-    event.preventDefault();
-
-    target.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-
-  });
-
-});
+  sceneObserver.observe(sceneElement);
+}
 
 
 /* =========================================
-   9. CONSOLE BRANDING
+   16. ICONOS
 ========================================= */
 
-console.log(
-  "%c DONAS® ",
-  "background:#c77d48;color:#11100e;font-size:20px;font-weight:bold;padding:10px;"
-);
+document.addEventListener('DOMContentLoaded', () => {
+  refreshIcons();
+});
 
-console.log(
-  "%c BAKED FOR THE AFTER HOURS ",
-  "color:#c77d48;font-size:10px;letter-spacing:3px;"
-);
+// Algunos CDN cargan Lucide después del módulo.
+window.addEventListener('load', refreshIcons);
+
+console.log('DONAS® — Sitio iniciado correctamente.');
